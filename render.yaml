@@ -7,7 +7,7 @@ services:
     plan: starter
     region: oregon
     healthCheckPath: /saude
-        envVars:
+    envVars:
       - key: ARKUS_HOST
         value: 0.0.0.0
       - key: ARKUS_DATA
