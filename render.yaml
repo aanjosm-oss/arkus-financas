@@ -8,7 +8,7 @@ services:
     region: oregon
     healthCheckPath: /saude
     envVars:
-      - key: ARKUS_HOST
+- key: ARKUS_HOST
         value: 0.0.0.0
       - key: ARKUS_DATA
         value: /var/data        # tem que ser igual ao mountPath do disco abaixo
