@@ -1,0 +1,24 @@
+# Configuração do Render (Blueprint). Lida automaticamente quando o repositório está conectado.
+# Plano pago (starter) é necessário para o disco persistente, onde ficam os dados.
+services:
+  - type: web
+    name: arkus-financas
+    runtime: docker
+    plan: starter
+    region: oregon
+    healthCheckPath: /saude
+    envVars:
+      - key: ARKUS_HOST
+        value: 0.0.0.0
+      - key: ARKUS_DATA
+        value: /var/data        # tem que ser igual ao mountPath do disco abaixo
+      - key: ARKUS_EMAIL_FROM
+        value: "ARKUS-Finanças <no-reply@SEU-DOMINIO-VERIFICADO.com>"
+      - key: RESEND_API_KEY
+        sync: false          # segredo: você cola no painel do Render, nunca no arquivo
+      - key: ARKUS_PUBLIC_URL
+        sync: false          # você define depois que o Render der o endereço https
+    disk:
+      name: arkus-dados
+      mountPath: /var/data
+      sizeGB: 1
