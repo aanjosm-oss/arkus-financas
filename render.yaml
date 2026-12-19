@@ -7,13 +7,14 @@ services:
     plan: starter
     region: oregon
     healthCheckPath: /saude
-    envVars:
+        envVars:
       - key: ARKUS_HOST
         value: 0.0.0.0
       - key: ARKUS_DATA
         value: /var/data        # tem que ser igual ao mountPath do disco abaixo
       - key: ARKUS_EMAIL_FROM
-        sync: false          # o remetente é definido no painel do Render      - key: RESEND_API_KEY
+        sync: false          # o remetente é definido no painel do Render
+      - key: RESEND_API_KEY
         sync: false          # segredo: você cola no painel do Render, nunca no arquivo
       - key: ARKUS_PUBLIC_URL
         sync: false          # você define depois que o Render der o endereço https
