@@ -6,8 +6,8 @@ ENV PYTHONUNBUFFERED=1 \
     ARKUS_DATA=/var/data
 
 WORKDIR /app
-# O código testado do módulo PJ é o arquivo arkus-pj-entrega_app.py; a imagem o grava como app.py.
-COPY arkus-pj-entrega_app.py ./app.py
+# O código do módulo PJ fica em arkus-pj-entrega_arkus-pj-entrega_app.py; a imagem o grava como app.py.
+COPY arkus-pj-entrega_arkus-pj-entrega_app.py ./app.py
 COPY logo.png ./
 
 # Dados (banco, backups, e-mails de teste) ficam em /var/data, que é o disco persistente do Render.
