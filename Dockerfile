@@ -6,8 +6,8 @@ ENV PYTHONUNBUFFERED=1 \
     ARKUS_DATA=/var/data
 
 WORKDIR /app
-# Código do módulo PJ, versão de 21/12 (tela de escolha PF/PJ, realizado editável, histórico editável, reserva sem clique repetido).
-COPY ["arkus-pj-entrega_app (3).py", "./app.py"]
+# Código do módulo PJ, versão de 21/12 (aviso de percentual que não fecha em 100% na Pessoa Física).
+COPY ["arkus-pj-entrega_app (4).py", "./app.py"]
 COPY logo.png ./
 
 # Dados (banco, backups, e-mails de teste) ficam em /var/data, que é o disco persistente do Render.
