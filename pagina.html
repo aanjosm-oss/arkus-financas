@@ -60,6 +60,35 @@ tr.sub td:first-child{padding-left:26px}
 #toast{position:fixed;bottom:22px;right:22px;background:#1d2431;border:1px solid var(--ouro);padding:12px 16px;border-radius:12px;display:none;max-width:420px;z-index:9}
 input.rot{background:#0c1017;border:1px solid var(--line)}
 @media(max-width:900px){main{grid-template-columns:1fr;padding:16px}.kpis{grid-template-columns:1fr}}
+.split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.catrow{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:#0f141c}
+.catrow.sel{border-color:var(--ouro)}
+.cabeca{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.linkcat{background:none;color:var(--txt);padding:0;font-size:15px;font-weight:700;text-align:left}
+.linkcat small{color:var(--mut);font-weight:400;font-size:12px;margin-left:8px}
+.barra{height:8px;background:#0c1017;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:10px 0}
+.barra div{height:100%}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nums label{margin:0;font-size:11px}
+.nums input{padding:8px 10px;font-size:13px;text-align:right}
+.painel{border:1px solid var(--line);border-radius:14px;padding:14px;background:#0f141c;position:sticky;top:16px}
+.ph{display:flex;gap:8px;align-items:center}
+.ph input.nomecat{flex:1;min-width:0;font-weight:700}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.mini div{background:#0c1017;border:1px solid var(--line);border-radius:10px;padding:8px}
+.mini small{display:block;color:var(--mut);font-size:11px}
+.mini b{font-size:14px}
+.painel h3{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:6px;margin-bottom:6px}
+.lrow input{padding:7px 9px;font-size:13px}
+.lrow input.val,.novo input.val{text-align:right}
+.novo{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:6px}
+.novo input{padding:8px 10px;font-size:13px}
+.vazio{color:var(--mut);font-size:13px;line-height:1.6;margin:10px 0}
+.totcat{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;margin-top:6px}
+.legenda{font-size:12px;color:var(--mut);margin:10px 0 0}
+@media(max-width:900px){.split{grid-template-columns:1fr}.painel{position:static}}
+@media(max-width:480px){.nums{grid-template-columns:1fr}.lrow,.novo{grid-template-columns:1fr 1fr}.lrow button,.novo button{grid-column:span 2}}
 </style></head><body>
 
 <!-- ENTRADA: entrar, criar conta, esqueci a senha -->
@@ -147,12 +176,13 @@ input.rot{background:#0c1017;border:1px solid var(--line)}
   <div id="reserva_bloco" class="card" style="margin:12px 0;padding:14px"></div>
   <div id="alertas"></div>
  </div>
- <div class="card" style="margin-top:20px"><h2>Despesa sugerida × realizada</h2>
-  <table><thead><tr><th>Categoria / lançamento</th><th class="n">Meta %</th><th class="n">Sugerido</th><th class="n">Realizado</th><th class="n">Diferença</th><th></th></tr></thead>
-  <tbody id="tbody"></tbody>
-  <tfoot id="tfoot"></tfoot></table>
+ <div class="card" style="margin-top:20px"><h2>Categorias do mês</h2>
+  <div class="split">
+   <div id="catlist"></div>
+   <div id="catpanel" class="painel"></div>
+  </div>
  </div>
- <div class="card" style="margin-top:20px"><h2>Para onde foi o dinheiro</h2><div id="pizza"></div></div>
+<div class="card" style="margin-top:20px"><h2>Para onde foi o dinheiro</h2><div id="pizza"></div></div>
 </section>
 </main>
 </div>
@@ -337,7 +367,7 @@ async function sair(){
  mostrar('entrada');modo('entrar');msg('Você saiu da sua conta.',true);}
 function limparTela(){
  USUARIO=null;E=null;
- $('tbody').innerHTML='';$('kpis').innerHTML='';$('alertas').innerHTML='';$('pizza').innerHTML='';
+ $('catlist').innerHTML='';$('catpanel').innerHTML='';$('kpis').innerHTML='';$('alertas').innerHTML='';$('pizza').innerHTML='';
  ['salario','outras','investimentos','cat_nome','cat_pct'].forEach(i=>{$(i).value='';});
  $('ola').textContent='';}
 function abrirConta(){
@@ -391,36 +421,64 @@ function render(s){
  }
  if(r.pct_total!==100&&r.status!=='zerado')h+=`<div class="alerta aviso">A soma dos percentuais é ${dec(r.pct_total)}%. Ajuste para 100% para o planejamento fechar.</div>`;
  $('alertas').innerHTML=h;
- let rows='';
  const reservaCat=s.categorias.find(c=>c.id===r.reserva_id);
- const cats=s.categorias.filter(c=>c.id!==r.reserva_id);
  renderReserva(s,reservaCat);
- for(const c of cats){
-  rows+=`<tr class="cat">
-   <td><input value="${esc(c.nome)}" onchange="editCat(${c.id},'nome',this.value)"></td>
-   <td class="n"><input style="width:80px;text-align:right" value="${dec(c.pct)}" onchange="editCat(${c.id},'pct',this.value)"></td>
-   <td class="n"><input style="width:120px;text-align:right" value="${dec(c.sugerido)}" onchange="editCat(${c.id},'sugerido',this.value)"></td>
-   <td class="n"><input style="width:120px;text-align:right" value="${dec(c.real)}" onchange="editRealCat(${c.id},this.value)" title="Digite o quanto gastou nesta categoria"></td>
-   <td class="n ${c.diferenca>=0?'pos':'neg'}">${fmt(c.diferenca)}</td>
-   <td><button class="perigo" title="Excluir categoria" onclick="delCat(${c.id})">✕</button></td></tr>`;
-  for(const d of c.despesas){
-   rows+=`<tr class="sub">
-    <td><input value="${esc(d.descricao)}" onchange="editDesp(${d.id},'descricao',this.value)"></td>
-    <td></td><td></td>
-    <td class="n"><input style="width:120px;text-align:right" value="${dec(d.valor)}" onchange="editDesp(${d.id},'valor',this.value)"></td>
-    <td></td><td><button class="sec" title="Excluir lançamento" onclick="delDesp(${d.id})">✕</button></td></tr>`;}
-  rows+=`<tr class="sub">
-   <td><input id="nd_${c.id}_d" placeholder="Novo lançamento" maxlength="80"></td><td></td><td></td>
-   <td class="n"><input id="nd_${c.id}_v" placeholder="0,00" inputmode="decimal" style="width:120px;text-align:right"></td>
-   <td></td><td><button onclick="addDesp(${c.id})">+</button></td></tr>`;
- }
- $('tbody').innerHTML=rows;
- const tot={sug:0,real:0,dif:0};
- for(const c of cats){tot.sug+=c.sugerido;tot.real+=c.real;tot.dif+=c.diferenca;}
- $('tfoot').innerHTML=`<tr class="cat"><td>Total das categorias</td><td class="n"></td><td class="n">${fmt(tot.sug)}</td><td class="n">${fmt(tot.real)}</td><td class="n ${tot.dif>=0?'pos':'neg'}">${fmt(tot.dif)}</td><td></td></tr>`+
-  `<tr><td colspan="6" style="font-size:12px;color:var(--mut);padding-top:10px">Diferença = quanto ainda cabe no planejado. <span class="pos">Verde</span>: dentro do previsto. <span class="neg">Vermelho</span>: acima do previsto.</td></tr>`;
+ renderCategorias(s);
  $('pizza').innerHTML=pizza(s.categorias);}
 
+let SEL=null;
+function mascaraValor(el){
+ const d=String(el.value||'').replace(/[^0-9]/g,'').replace(/^0+(?=[0-9])/,'').slice(0,12);
+ el.value=d?dec(Number(d)/100):'';}
+function selCat(id){
+ SEL=id; if(!E)return;
+ renderCategorias(E);
+ if(window.innerWidth<900)$('catpanel').scrollIntoView({behavior:'smooth',block:'start'});}
+function renderCategorias(s){
+ const r=s.resumo;
+ const cats=s.categorias.filter(c=>c.id!==r.reserva_id);
+ if(!cats.some(c=>c.id===SEL))SEL=cats.length?cats[0].id:null;
+ let lista='';
+ if(!r.receita)lista+='<p class="vazio">Informe a receita do mês (Salário ou Outras Rendas) para ver os valores sugeridos.</p>';
+ if(!cats.length)lista+='<p class="vazio">Nenhuma categoria ainda. Use "Nova categoria" ao lado para começar.</p>';
+ for(const c of cats){
+  const barra=c.sugerido>0?Math.min(100,c.real/c.sugerido*100):(c.real>0?100:0);
+  const estourou=c.diferenca<0;
+  const nl=c.despesas.length;
+  lista+=`<div class="catrow${c.id===SEL?' sel':''}">`+
+   `<div class="cabeca"><button class="linkcat" onclick="selCat(${c.id})">${esc(c.nome)}<small>${nl} lançamento${nl===1?'':'s'}</small></button>`+
+   `<span class="${estourou?'neg':'pos'}">${estourou?'Estourou em ':'Ainda cabem '}${fmt(Math.abs(c.diferenca))}</span></div>`+
+   `<div class="barra"><div style="width:${barra.toFixed(1)}%;background:${estourou?'var(--verm)':'var(--verde)'}"></div></div>`+
+   `<div class="nums">`+
+   `<label>Meta %<input value="${dec(c.pct)}" inputmode="decimal" onchange="editCat(${c.id},'pct',this.value)"></label>`+
+   `<label>Sugerido R$<input value="${dec(c.sugerido)}" inputmode="decimal" oninput="mascaraValor(this)" onchange="editCat(${c.id},'sugerido',this.value)"></label>`+
+   `<label>Realizado R$<input value="${dec(c.real)}" inputmode="decimal" oninput="mascaraValor(this)" onchange="editRealCat(${c.id},this.value)"></label>`+
+   `</div></div>`;
+ }
+ if(cats.length){
+  const tot={sug:0,real:0,dif:0};
+  for(const c of cats){tot.sug+=c.sugerido;tot.real+=c.real;tot.dif+=c.diferenca;}
+  lista+=`<div class="totcat"><span>Total: sugerido ${fmt(tot.sug)} · realizado ${fmt(tot.real)}</span><b class="${tot.dif>=0?'pos':'neg'}">${tot.dif>=0?'Ainda cabem ':'Estourou em '}${fmt(Math.abs(tot.dif))}</b></div>`;
+ }
+ lista+='<p class="legenda">Diferença = quanto ainda cabe no planejado. <span class="pos">Verde</span>: dentro do previsto. <span class="neg">Vermelho</span>: acima do previsto.</p>';
+ $('catlist').innerHTML=lista;
+ const c=cats.find(x=>x.id===SEL);
+ $('catpanel').innerHTML=c?painelCategoria(c):(cats.length?'<p class="vazio">Escolha uma categoria na lista para ver e lançar as despesas dela.</p>':'<p class="vazio">Crie uma categoria para lançar despesas.</p>');
+}
+function painelCategoria(c){
+ let p=`<div class="ph"><input class="nomecat" value="${esc(c.nome)}" maxlength="60" onchange="editCat(${c.id},'nome',this.value)" title="Renomear categoria"><button class="perigo" onclick="delCat(${c.id})">Excluir</button></div>`;
+ p+=`<div class="mini"><div><small>Sugerido</small><b>${fmt(c.sugerido)}</b></div><div><small>Realizado</small><b>${fmt(c.real)}</b></div><div><small>${c.diferenca>=0?'Ainda cabe':'Estourou'}</small><b class="${c.diferenca>=0?'pos':'neg'}">${fmt(Math.abs(c.diferenca))}</b></div></div>`;
+ p+='<h3>Lançamentos</h3>';
+ if(!c.despesas.length)p+='<p class="vazio">Nenhum lançamento nesta categoria ainda. Digite a descrição e o valor abaixo para começar.</p>';
+ else{
+  p+='<div>';
+  for(const d of c.despesas){
+   p+=`<div class="lrow"><input value="${esc(d.descricao)}" maxlength="80" onchange="editDesp(${d.id},'descricao',this.value)" title="Descrição"><input class="val" value="${dec(d.valor)}" inputmode="decimal" oninput="mascaraValor(this)" onchange="editDesp(${d.id},'valor',this.value)" title="Valor"><button class="sec" title="Excluir lançamento" onclick="delDesp(${d.id})">✕</button></div>`;}
+  p+='</div>';
+ }
+ p+=`<h3>Novo lançamento</h3><div class="novo"><input id="pn_d" placeholder="Descrição (ex.: Mercado)" maxlength="80"><input id="pn_v" class="val" placeholder="0,00" inputmode="decimal" oninput="mascaraValor(this)" onkeydown="if(event.key==='Enter')addDesp(${c.id})"><button onclick="addDesp(${c.id})">Adicionar</button></div>`;
+ return p;
+}
 function pizza(cats){
  const itens=cats.filter(c=>c.real>0).map(c=>({n:c.nome,v:c.real}));
  const total=itens.reduce((a,b)=>a+b.v,0);
@@ -440,7 +498,7 @@ function novaCategoria(){
 function editCat(id,campo,val){aplicar(api('PUT','/api/categorias/'+id,{[campo]:val}));}
 function editRealCat(id,val){aplicar(api('PUT','/api/categorias/'+id+'/realizado',{realizado:val}));}
 function delCat(id){if(confirm('Excluir esta categoria e todos os seus lançamentos?'))aplicar(api('DELETE','/api/categorias/'+id));}
-function addDesp(cid){aplicar(api('POST','/api/despesas',{categoria_id:cid,descricao:$('nd_'+cid+'_d').value,valor:$('nd_'+cid+'_v').value}));}
+function addDesp(cid){aplicar(api('POST','/api/despesas',{categoria_id:cid,descricao:$('pn_d').value,valor:$('pn_v').value}));}
 function editDesp(id,campo,val){aplicar(api('PUT','/api/despesas/'+id,{[campo]:val}));}
 function delDesp(id){if(confirm('Excluir este lançamento?'))aplicar(api('DELETE','/api/despesas/'+id));}
 async function aplicarReserva(){
