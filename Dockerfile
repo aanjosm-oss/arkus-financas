@@ -6,12 +6,10 @@ ENV PYTHONUNBUFFERED=1 \
     ARKUS_DATA=/var/data
 
 WORKDIR /app
-# Código do módulo PJ, versão de 21/12 (aviso de percentual que não fecha em 100% na Pessoa Física).
-COPY ["arkus-pj-entrega_app (4).py", "./app.py"]
-COPY logo.png ./
+# Servidor (app.py), interface (pagina.html) e logo.png: a interface é lida do arquivo ao lado do app.
+COPY ["arkus-pj-entrega_app (5).py", "./app.py"]
+COPY pagina.html logo.png ./
 
-# Dados (banco, backups, e-mails de teste) ficam em /var/data, que é o disco persistente do Render.
-# O diretório é criado aqui para que o usuário 'arkus' consiga gravar mesmo sem disco montado (teste local).
 RUN mkdir -p /var/data && useradd --create-home arkus && chown -R arkus /var/data
 USER arkus
 
