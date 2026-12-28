@@ -1,0 +1,2 @@
+#!/usr/bin/env python3
+"""placeholder: será substituído pelo app.py da Rodada 0"""
