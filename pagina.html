@@ -89,6 +89,20 @@ input.rot{background:#0c1017;border:1px solid var(--line)}
 .legenda{font-size:12px;color:var(--mut);margin:10px 0 0}
 @media(max-width:900px){.split{grid-template-columns:1fr}.painel{position:static}}
 @media(max-width:480px){.nums{grid-template-columns:1fr}.lrow,.novo{grid-template-columns:1fr 1fr}.lrow button,.novo button{grid-column:span 2}}
+.indicador{border-radius:16px;padding:16px 18px;margin-bottom:12px;border:1px solid var(--line);background:#0c1017}
+.indicador small{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.indicador b{display:block;font-size:28px;margin-top:4px}
+.indicador p{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--mut)}
+.indicador.folga{border-color:var(--verde);background:rgba(46,125,50,.14)}
+.indicador.apertado{border-color:#f57f17;background:rgba(245,127,23,.12)}
+.indicador.negativo{border-color:var(--verm);background:rgba(198,40,40,.16)}
+.regras{margin-top:10px}
+.regra{padding:10px 12px;border-radius:12px;margin-top:8px;font-size:13px;line-height:1.5}
+.regra b{display:block;margin-bottom:2px}
+.regra.ruim{background:rgba(198,40,40,.16);border:1px solid var(--verm)}
+.regra.aviso{background:rgba(245,127,23,.12);border:1px solid #f57f17}
+.checkin{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.checkin .legenda{margin:0}
 </style></head><body>
 
 <!-- ENTRADA: entrar, criar conta, esqueci a senha -->
@@ -172,9 +186,13 @@ input.rot{background:#0c1017;border:1px solid var(--line)}
 </section>
 <section>
  <div class="card"><h2>Resumo</h2>
+  <div id="indicador" class="indicador"></div>
   <div class="kpis" id="kpis"></div>
   <div id="reserva_bloco" class="card" style="margin:12px 0;padding:14px"></div>
   <div id="alertas"></div>
+  <div id="regras" class="regras"></div>
+  <div class="checkin"><button class="sec" onclick="abrirCheckin()">Check-in da semana</button>
+   <span id="checkin_txt" class="legenda"></span></div>
  </div>
  <div class="card" style="margin-top:20px"><h2>Categorias do mês</h2>
   <div class="split">
@@ -368,6 +386,7 @@ async function sair(){
 function limparTela(){
  USUARIO=null;E=null;
  $('catlist').innerHTML='';$('catpanel').innerHTML='';$('kpis').innerHTML='';$('alertas').innerHTML='';$('pizza').innerHTML='';
+ $('indicador').innerHTML='';$('regras').innerHTML='';$('checkin_txt').innerHTML='';
  ['salario','outras','investimentos','cat_nome','cat_pct'].forEach(i=>{$(i).value='';});
  $('ola').textContent='';}
 function abrirConta(){
@@ -424,7 +443,8 @@ function render(s){
  const reservaCat=s.categorias.find(c=>c.id===r.reserva_id);
  renderReserva(s,reservaCat);
  renderCategorias(s);
- $('pizza').innerHTML=pizza(s.categorias);}
+ $('pizza').innerHTML=pizza(s.categorias);
+ carregarIndicador();}
 
 let SEL=null;
 function mascaraValor(el){
@@ -479,6 +499,24 @@ function painelCategoria(c){
  p+=`<h3>Novo lançamento</h3><div class="novo"><input id="pn_d" placeholder="Descrição (ex.: Mercado)" maxlength="80"><input id="pn_v" class="val" placeholder="0,00" inputmode="decimal" oninput="mascaraValor(this)" onkeydown="if(event.key==='Enter')addDesp(${c.id})"><button onclick="addDesp(${c.id})">Adicionar</button></div>`;
  return p;
 }
+function renderIndicador(ind){
+ const el=$('indicador'); if(!el)return;
+ const txt={folga:'Folga no mês.',apertado:'Folga pequena: vale segurar os próximos gastos.',negativo:'Despesas maiores que a receita neste mês.',sem_receita:'Lance a receita do mês para ver quanto sobra.'}[ind.status]||'';
+ el.className='indicador '+(ind.status==='sem_receita'?'':ind.status);
+ el.innerHTML=`<small>Dinheiro livre no mês</small><b class="${ind.livre>=0?'pos':'neg'}">${fmt(ind.livre)}</b><p>${txt} Conta: receita menos despesas realizadas e reserva.</p>`;}
+function renderRegras(alertas){
+ const el=$('regras'); if(!el)return;
+ el.innerHTML=(alertas||[]).map(a=>`<div class="regra ${a.nivel==='ruim'?'ruim':'aviso'}"><b>${esc(a.titulo)}</b>${esc(a.texto)}</div>`).join('');}
+async function carregarIndicador(){
+ const j=await api('GET','/api/indicador');
+ if(!j||j.erro)return;
+ renderIndicador(j.indicador); renderRegras(j.alertas);}
+async function abrirCheckin(){
+ const j=await api('GET','/api/checkin');
+ if(!j||j.erro){toast((j&&j.erro)||'Não foi possível montar o check-in.',true);return;}
+ renderIndicador(j.indicador); renderRegras(j.alertas);
+ const passos=(j.passos||[]);
+ $('checkin_txt').innerHTML=passos.length?'Próximos passos: '+passos.map(p=>esc(p)).join(' · '):'Nada pendente nesta semana.';}
 function pizza(cats){
  const itens=cats.filter(c=>c.real>0).map(c=>({n:c.nome,v:c.real}));
  const total=itens.reduce((a,b)=>a+b.v,0);
