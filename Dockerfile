@@ -6,9 +6,12 @@ ENV PYTHONUNBUFFERED=1 \
     ARKUS_DATA=/var/data
 
 WORKDIR /app
-# Servidor (app.py), interface (pagina.html) e logo.png: a interface é lida do arquivo ao lado do app.
-COPY ["arkus-pj-entrega_app (5).py", "./app.py"]
-COPY pagina.html logo.png ./
+# Servidor: o app.py vem em duas partes (o conector não aceita o arquivo inteiro de uma vez); juntamos no build.
+# Interface: o arquivo c31f1afdb766b5e3.html (versão da Rodada 3, SHA 2d8ee81e) é copiado como pagina.html.
+COPY arkus-pj-entrega_app_r3a.py arkus-pj-entrega_app_r3b.py ./
+RUN cat arkus-pj-entrega_app_r3a.py arkus-pj-entrega_app_r3b.py > app.py && rm arkus-pj-entrega_app_r3a.py arkus-pj-entrega_app_r3b.py
+COPY c31f1afdb766b5e3.html ./pagina.html
+COPY logo.png ./
 
 RUN mkdir -p /var/data && useradd --create-home arkus && chown -R arkus /var/data
 USER arkus
