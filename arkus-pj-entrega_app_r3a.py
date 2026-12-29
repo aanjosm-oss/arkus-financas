@@ -655,28 +655,38 @@ def disparar_alertas(uid):
     threading.Thread(target=_run, daemon=True).start()
 
 
+_TRAVAS_ALERTA = {}
+_TRAVAS_ALERTA_MESTRE = __import__("threading").Lock()
+
+
+def _trava_da_conta(uid):
+    """Uma trava por conta: os disparos de alerta da mesma conta não rodam ao mesmo tempo."""
+    with _TRAVAS_ALERTA_MESTRE:
+        return _TRAVAS_ALERTA.setdefault(uid, __import__("threading").Lock())
+
+
 def enviar_alertas_do_mes(uid, email, nome, s, mes):
-    """Envia por e-mail cada alerta novo do mês, uma única vez por tipo. Falha de envio não quebra a tela."""
-    novos = []
-    with conn() as c:
-        ja = {r["tipo"] for r in c.execute("SELECT tipo FROM alertas_enviados WHERE usuario_id=? AND mes=?", (uid, mes))}
-    for a in alertas_regra(s):
-        if a["tipo"] in ja or a["tipo"] == "sem_receita":
-            continue
-        novos.append(a)
-    if not novos:
-        return 0
-    corpo = (f"Olá, {nome}.\n\nAlertas do seu orçamento em {mes}:\n\n" +
-             "\n".join(f"- {a['titulo']}: {a['texto']}" for a in novos) +
-             f"\n\nVer no app: {PUBLIC_URL}\n\nEste aviso chega uma vez por alerta e por mês.")
-    res = enviar_email(email, f"ARKUS-Finanças: {len(novos)} alerta(s) do seu orçamento", corpo)
-    if res in ("falhou",):
-        return 0  # não marca como enviado: tenta de novo na próxima vez
-    with conn() as c:
-        for a in novos:
-            c.execute("INSERT OR IGNORE INTO alertas_enviados (usuario_id, mes, tipo, enviado_em) VALUES (?,?,?,?)",
-                      (uid, mes, a["tipo"], iso(agora())))
-    return len(novos)
+    """Envia por e-mail cada alerta novo do mês, uma única vez por tipo. Falha de envio não quebra a tela.
+    A releitura dos já enviados fica dentro da trava da conta: sem isso, dois disparos ao mesmo tempo
+    liam a lista antes de o outro gravar e mandavam o mesmo alerta duas vezes."""
+    with _trava_da_conta(uid):
+        with conn() as c:
+            ja = {r["tipo"] for r in c.execute(
+                "SELECT tipo FROM alertas_enviados WHERE usuario_id=? AND mes=?", (uid, mes))}
+        novos = [a for a in alertas_regra(s) if a["tipo"] not in ja and a["tipo"] != "sem_receita"]
+        if not novos:
+            return 0
+        corpo = (f"Olá, {nome}.\n\nAlertas do seu orçamento em {mes}:\n\n" +
+                 "\n".join(f"- {a['titulo']}: {a['texto']}" for a in novos) +
+                 f"\n\nVer no app: {PUBLIC_URL}\n\nEste aviso chega uma vez por alerta e por mês.")
+        res = enviar_email(email, f"ARKUS-Finanças: {len(novos)} alerta(s) do seu orçamento", corpo)
+        if res in ("falhou",):
+            return 0  # não marca como enviado: tenta de novo na próxima vez
+        with conn() as c:
+            for a in novos:
+                c.execute("INSERT OR IGNORE INTO alertas_enviados (usuario_id, mes, tipo, enviado_em) VALUES (?,?,?,?)",
+                          (uid, mes, a["tipo"], iso(agora())))
+        return len(novos)
 
 
 # ---------- rotas ----------
