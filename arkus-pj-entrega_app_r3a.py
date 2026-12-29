@@ -170,6 +170,38 @@ def _migra_empresas(c):
         c.execute("DROP TABLE pj_meses_antiga")
 
 
+def _migra_meses(c):
+    """Orçamento por mês (opção escolhida pelo Anderson). Migra o banco antigo, sem perder dados:
+    - receitas, categorias e despesas ganham a coluna mes (AAAA-MM);
+    - o orçamento antigo (sem mês) passa a valer para o mês corrente;
+    - receitas passa a ter uma linha por (usuario_id, mes);
+    - a migração roda uma vez só: se a coluna mes já existe, não faz nada.
+    Roda dentro da transação de init_db: se falhar, nada fica pela metade."""
+    mes_atual = agora().strftime("%Y-%m")
+    cols_cat = {r["name"] for r in c.execute("PRAGMA table_info(categorias)")}
+    if "mes" in cols_cat:
+        return  # já migrado
+    # receitas: a chave primária passa a ser (usuario_id, mes); recria a tabela e copia a linha de cada conta
+    c.execute("ALTER TABLE receitas RENAME TO receitas_antiga")
+    c.execute("""CREATE TABLE receitas (
+        usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+        mes TEXT NOT NULL,
+        salario REAL NOT NULL DEFAULT 0,
+        outras REAL NOT NULL DEFAULT 0,
+        investimentos REAL NOT NULL DEFAULT 0,
+        PRIMARY KEY (usuario_id, mes))""")
+    c.execute("""INSERT INTO receitas (usuario_id, mes, salario, outras, investimentos)
+                 SELECT usuario_id, ?, salario, outras, investimentos FROM receitas_antiga""", (mes_atual,))
+    c.execute("DROP TABLE receitas_antiga")
+    # categorias e despesas: acrescenta mes; o que existe hoje vira o mês corrente
+    c.execute("ALTER TABLE categorias ADD COLUMN mes TEXT NOT NULL DEFAULT ''")
+    c.execute("UPDATE categorias SET mes=?", (mes_atual,))
+    c.execute("ALTER TABLE despesas ADD COLUMN mes TEXT NOT NULL DEFAULT ''")
+    c.execute("UPDATE despesas SET mes=?", (mes_atual,))
+    c.execute("CREATE INDEX IF NOT EXISTS ix_cat_mes ON categorias(usuario_id, mes)")
+    c.execute("CREATE INDEX IF NOT EXISTS ix_desp_mes ON despesas(usuario_id, mes)")
+
+
 def _executa_script(c, script):
     """Executa vários comandos SQL dentro da transação atual (executescript confirmaria cada um sozinho)."""
     for cmd in script.split(";"):
@@ -219,19 +251,23 @@ def _init_db_tabelas(c):
             falhas INTEGER NOT NULL DEFAULT 0,
             bloqueado_ate TEXT);
         CREATE TABLE IF NOT EXISTS receitas (
-            usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+            usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            mes TEXT NOT NULL DEFAULT '',
             salario REAL NOT NULL DEFAULT 0,
             outras REAL NOT NULL DEFAULT 0,
-            investimentos REAL NOT NULL DEFAULT 0);
+            investimentos REAL NOT NULL DEFAULT 0,
+            PRIMARY KEY (usuario_id, mes));
         CREATE TABLE IF NOT EXISTS categorias (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            mes TEXT NOT NULL DEFAULT '',
             nome TEXT NOT NULL,
             pct REAL NOT NULL,
             ordem INTEGER NOT NULL);
         CREATE TABLE IF NOT EXISTS despesas (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+            mes TEXT NOT NULL DEFAULT '',
             categoria_id INTEGER NOT NULL REFERENCES categorias(id) ON DELETE CASCADE,
             descricao TEXT NOT NULL,
             valor REAL NOT NULL,
@@ -242,6 +278,11 @@ def _init_db_tabelas(c):
             tipo TEXT NOT NULL,
             enviado_em TEXT NOT NULL,
             PRIMARY KEY (usuario_id, mes, tipo));
+        CREATE TABLE IF NOT EXISTS ultima_acao (
+            usuario_id INTEGER PRIMARY KEY REFERENCES usuarios(id) ON DELETE CASCADE,
+            tipo TEXT NOT NULL,
+            dados TEXT NOT NULL,
+            criado_em TEXT NOT NULL);
         CREATE INDEX IF NOT EXISTS ix_cat_user ON categorias(usuario_id);
         CREATE INDEX IF NOT EXISTS ix_desp_cat ON despesas(categoria_id);
         CREATE TABLE IF NOT EXISTS empresas (
@@ -288,14 +329,17 @@ def _init_db_tabelas(c):
             PRIMARY KEY (empresa_id, chave));
         """)
     _migra_empresas(c)
+    _migra_meses(c)
     c.execute("CREATE INDEX IF NOT EXISTS ix_pj_custos ON pj_custos(empresa_id, mes)")
 
 
 def criar_orcamento_inicial(c, uid):
-    c.execute("INSERT INTO receitas (usuario_id) VALUES (?)", (uid,))
+    """Orçamento do mês corrente, criado no cadastro: receita zerada e as categorias padrão."""
+    mes = mes_corrente()
+    c.execute("INSERT INTO receitas (usuario_id, mes) VALUES (?,?)", (uid, mes))
     for i, (nome, pct) in enumerate(DEFAULT_CATS):
-        c.execute("INSERT INTO categorias (usuario_id, nome, pct, ordem) VALUES (?,?,?,?)",
-                  (uid, nome, pct, i))
+        c.execute("INSERT INTO categorias (usuario_id, mes, nome, pct, ordem) VALUES (?,?,?,?,?)",
+                  (uid, mes, nome, pct, i))
 
 
 def fazer_backup():
@@ -495,18 +539,42 @@ def _enviar_resend(destino, assunto, corpo):
 
 
 # ---------- regra de negócio: soma zero (só lê dados do próprio usuário) ----------
-def _receita(c, uid):
-    return c.execute("SELECT salario, outras, investimentos FROM receitas WHERE usuario_id=?", (uid,)).fetchone()
+def mes_corrente():
+    return agora().strftime("%Y-%m")
 
 
-def estado(uid):
+def mes_do(d):
+    """Mês da requisição: vem no corpo ou na URL (?mes=). Sem mês, é o corrente. Valida o formato."""
+    m = d.get("mes")
+    if m in (None, ""):
+        return mes_corrente()
+    s = str(m).strip()
+    if not re.fullmatch(r"\d{4}-\d{2}", s) or not (1 <= int(s[5:7]) <= 12) or not (2000 <= int(s[:4]) <= 2100):
+        raise ValueError("Mês inválido: use o formato AAAA-MM")
+    return s
+
+
+def _receita(c, uid, mes=None):
+    """Receita do mês. Sem mês, é o mês corrente. Mês sem registro vira zero (não aparece erro)."""
+    mes = mes or mes_corrente()
+    r = c.execute("SELECT salario, outras, investimentos FROM receitas WHERE usuario_id=? AND mes=?",
+                  (uid, mes)).fetchone()
+    if r is None:
+        return {"salario": 0.0, "outras": 0.0, "investimentos": 0.0}
+    return dict(r)
+
+
+def estado(uid, mes=None):
+    """Orçamento de um mês. Categorias e lançamentos são só os daquele mês."""
+    mes = mes or mes_corrente()
     with conn() as c:
-        r = _receita(c, uid)
+        r = _receita(c, uid, mes)
         cats = []
-        for row in c.execute("SELECT id, nome, pct FROM categorias WHERE usuario_id=? ORDER BY ordem, id", (uid,)):
+        for row in c.execute("SELECT id, nome, pct FROM categorias WHERE usuario_id=? AND mes=? ORDER BY ordem, id",
+                             (uid, mes)):
             ds = [dict(x) for x in c.execute(
-                "SELECT id, descricao, valor, criado_em FROM despesas WHERE categoria_id=? AND usuario_id=? ORDER BY id",
-                (row["id"], uid))]
+                "SELECT id, descricao, valor, criado_em FROM despesas WHERE categoria_id=? AND usuario_id=? AND mes=? ORDER BY id",
+                (row["id"], uid, mes))]
             cats.append({"id": row["id"], "nome": row["nome"], "pct": row["pct"], "despesas": ds})
 
     # Investimentos não entram na distribuição do orçamento (regra do PROMPT 3).
@@ -533,6 +601,7 @@ def estado(uid):
     status = "deficit" if saldo < 0 else ("sobra" if saldo > 0 else "zerado")
 
     return {
+        "mes": mes,
         "receitas": {"salario": r["salario"], "outras": r["outras"], "investimentos": r["investimentos"]},
         "categorias": cats,
         "resumo": {
@@ -689,6 +758,14 @@ def enviar_alertas_do_mes(uid, email, nome, s, mes):
         return len(novos)
 
 
+# ---------- desfazer: guarda só a última ação de lançamento de cada conta ----------
+def registrar_acao(c, uid, tipo, antes, depois):
+    """Guarda o estado antes e depois da última ação de lançamento. Só a última fica: desfazer não é uma pilha."""
+    c.execute("INSERT INTO ultima_acao (usuario_id, tipo, dados, criado_em) VALUES (?,?,?,?) "
+              "ON CONFLICT(usuario_id) DO UPDATE SET tipo=excluded.tipo, dados=excluded.dados, criado_em=excluded.criado_em",
+              (uid, tipo, json.dumps({"antes": antes, "depois": depois}, ensure_ascii=False), iso(agora())))
+
+
 # ---------- rotas ----------
 ROUTES = []
 
@@ -782,3 +859,140 @@ def _esqueci(d, uid):
 
 
 @rota("POST", r"/api/redefinir", publica=True)
+def _redefinir(d, uid):
+    t = texto_de(d, "token")
+    senha = senha_valida(d.get("senha"))
+    if d.get("senha") != d.get("confirma"):
+        raise ValueError("As senhas não coincidem")
+    with conn() as c:
+        r = c.execute("SELECT usuario_id FROM redefinicoes WHERE token_hash=? AND usado=0 AND expira_em>?",
+                      (_h(t), iso(agora()))).fetchone()
+        if not r:
+            raise ValueError("Link inválido ou expirado. Peça um novo na tela de entrada.")
+        c.execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (hash_senha(senha), r["usuario_id"]))
+        c.execute("UPDATE redefinicoes SET usado=1 WHERE token_hash=?", (_h(t),))
+        c.execute("DELETE FROM sessoes WHERE usuario_id=?", (r["usuario_id"],))
+        c.execute("DELETE FROM tentativas WHERE email=(SELECT email FROM usuarios WHERE id=?)", (r["usuario_id"],))
+    return 200, {"ok": True}
+
+
+@rota("POST", r"/api/senha")
+def _alterar_senha(d, uid):
+    atual = texto_de(d, "atual")
+    nova = senha_valida(d.get("nova"))
+    if d.get("nova") != d.get("confirma"):
+        raise ValueError("As senhas não coincidem")
+    with conn() as c:
+        u = c.execute("SELECT senha_hash FROM usuarios WHERE id=?", (uid,)).fetchone()
+        if not confere_senha(atual, u["senha_hash"]):
+            raise ValueError("A senha atual não confere")
+        c.execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (hash_senha(nova), uid))
+        c.execute("DELETE FROM sessoes WHERE usuario_id=? AND token_hash!=?", (uid, _h(texto_de(d, "_token"))))
+    return 200, {"ok": True}
+
+
+@rota("POST", r"/api/conta/excluir")
+def _excluir_conta(d, uid):
+    senha = texto_de(d, "senha")
+    with conn() as c:
+        u = c.execute("SELECT senha_hash FROM usuarios WHERE id=?", (uid,)).fetchone()
+        if not confere_senha(senha, u["senha_hash"]):
+            raise ValueError("Senha incorreta. Nada foi excluído.")
+        # A cascata apaga sessões, orçamento e todos os lançamentos do usuário.
+        c.execute("DELETE FROM usuarios WHERE id=?", (uid,))
+    return 200, {"ok": True}, {"Set-Cookie": cookie_sessao("", apagar=True)}
+
+
+@rota("GET", r"/api/exportar")
+def _exportar(d, uid):
+    with conn() as c:
+        u = c.execute("SELECT nome, email FROM usuarios WHERE id=?", (uid,)).fetchone()
+        # um bloco por mês: receita, categorias e lançamentos de cada mês, sem misturar meses
+        meses_ex = [m["mes"] for m in c.execute(
+            "SELECT DISTINCT mes FROM (SELECT mes FROM receitas WHERE usuario_id=? UNION SELECT mes FROM categorias WHERE usuario_id=?) ORDER BY mes",
+            (uid, uid))]
+        orcamento_mes = []
+        for m in meses_ex:
+            r = _receita(c, uid, m)
+            cats = []
+            for row in c.execute("SELECT id, nome, pct FROM categorias WHERE usuario_id=? AND mes=? ORDER BY ordem, id",
+                                 (uid, m)):
+                ds = [dict(x) for x in c.execute(
+                    "SELECT descricao, valor, criado_em FROM despesas WHERE categoria_id=? AND usuario_id=? AND mes=? ORDER BY id",
+                    (row["id"], uid, m))]
+                cats.append({"nome": row["nome"], "percentual": row["pct"], "lancamentos": ds})
+            orcamento_mes.append({"mes": m, "receitas": dict(r), "categorias": cats})
+    with conn() as c:
+        emp_todas = [dict(x) for x in c.execute("SELECT * FROM empresas WHERE usuario_id=? ORDER BY id", (uid,))]
+        pj_meses = [dict(x) for x in c.execute(
+            "SELECT empresa_id, mes, meta_faturamento, faturamento_real FROM pj_meses WHERE usuario_id=? ORDER BY mes", (uid,))]
+        pj_custos = [dict(x) for x in c.execute(
+            "SELECT empresa_id, mes, grupo, item, valor FROM pj_custos WHERE usuario_id=? ORDER BY id", (uid,))]
+    dados = {"gerado_em": iso(agora()), "conta": dict(u), "orcamento_por_mes": orcamento_mes,
+             "empresas": emp_todas, "pj_meses": pj_meses, "pj_custos": pj_custos,
+             "pj_percentuais": _pj_pct_export(uid)}
+    return 200, dados, {"Content-Disposition": 'attachment; filename="arkus-meus-dados.json"'}
+
+
+# -- orçamento: todas as operações filtram pelo usuário logado --
+@rota("GET", r"/api/estado")
+def _get_estado(d, uid):
+    return 200, estado(uid, mes_do(d))
+
+
+@rota("PUT", r"/api/receitas")
+def _put_receitas(d, uid):
+    mes = mes_do(d)
+    with conn() as c:
+        atual = _receita(c, uid, mes)
+        s = money(d["salario"], "Salário / Renda") if "salario" in d else atual["salario"]
+        o = money(d["outras"], "Outras Rendas") if "outras" in d else atual["outras"]
+        i = money(d["investimentos"], "Investimentos") if "investimentos" in d else atual["investimentos"]
+        # só o mês pedido: a linha do mês é criada se ainda não existir (o UPDATE sem mês atingiria todos)
+        c.execute("INSERT INTO receitas (usuario_id, mes, salario, outras, investimentos) VALUES (?,?,?,?,?) "
+                  "ON CONFLICT(usuario_id, mes) DO UPDATE SET salario=excluded.salario, outras=excluded.outras, "
+                  "investimentos=excluded.investimentos", (uid, mes, s, o, i))
+    disparar_alertas(uid)
+    return 200, estado(uid, mes)
+
+
+@rota("POST", r"/api/categorias")
+def _post_categoria(d, uid):
+    nome = txt(d.get("nome"), "Nome da categoria", 60)
+    pct = money(d.get("pct", 0), "Percentual", 0, 100)
+    mes = mes_do(d)
+    with conn() as c:
+        ordem = c.execute("SELECT COALESCE(MAX(ordem), -1) + 1 FROM categorias WHERE usuario_id=? AND mes=?",
+                          (uid, mes)).fetchone()[0]
+        c.execute("INSERT INTO categorias (usuario_id, mes, nome, pct, ordem) VALUES (?,?,?,?,?)",
+                  (uid, mes, nome, pct, ordem))
+    disparar_alertas(uid)
+    return 201, estado(uid, mes)
+
+
+def _categoria_do_usuario(c, uid, cid):
+    if not c.execute("SELECT 1 FROM categorias WHERE id=? AND usuario_id=?", (cid, uid)).fetchone():
+        raise LookupError("categoria não encontrada")
+
+
+@rota("PUT", r"/api/categorias/(\d+)")
+def _put_categoria(d, uid, cid):
+    cid = inteiro(cid, "Categoria")
+    with conn() as c:
+        _categoria_do_usuario(c, uid, cid)
+        if "nome" in d:
+            c.execute("UPDATE categorias SET nome=? WHERE id=? AND usuario_id=?",
+                      (txt(d["nome"], "Nome da categoria", 60), cid, uid))
+        if "sugerido" in d:  # edição pelo valor em R$: o percentual é recalculado pela receita
+            valor = money(d["sugerido"], "Valor sugerido")
+            mes_cat = c.execute("SELECT mes FROM categorias WHERE id=? AND usuario_id=?", (cid, uid)).fetchone()["mes"]
+            rec = c.execute("SELECT salario + outras AS rec FROM receitas WHERE usuario_id=? AND mes=?",
+                            (uid, mes_cat)).fetchone()
+            rec = rec["rec"] if rec else 0
+            if rec <= 0:
+                raise ValueError("Informe a receita do mês antes de definir valores sugeridos")
+            pct_calc = valor / rec * 100
+            if pct_calc > 100:
+                raise ValueError("O valor sugerido não pode ser maior que a receita do mês")
+            c.execute("UPDATE categorias SET pct=? WHERE id=? AND usuario_id=?", (round(pct_calc, 2), cid, uid))
+        if "pct" in d:

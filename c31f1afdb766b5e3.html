@@ -162,9 +162,15 @@ input.rot{background:#0c1017;border:1px solid var(--line)}
 <!-- APLICATIVO -->
 <div id="app" class="hide">
 <header>
- <div class="marca"><img src="/logo.png" alt=""><div><b style="font-size:18px">ARKUS<span style="color:var(--ouro)">·</span>Finanças</b><div id="ola" style="color:var(--mut);font-size:13px"></div></div></div>
+ <div class="marca"><img src="/logo.png" alt=""><div><b style="font-size:18px">ARKUS<span style="color:var(--ouro)">·</span>Finanças</b><div id="ola" style="color:var(--mut);font-size:13px"></div>
+   <div style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:var(--mut)">
+    <label for="seletor_mes" style="margin:0">Mês</label>
+    <input id="seletor_mes" type="month" style="width:auto;padding:6px 8px;font-size:13px" onchange="trocarMes(this.value)">
+    <button class="sec" style="padding:6px 10px;font-size:12px" onclick="duplicarMesAtual()" title="Copia as categorias e a receita deste mês para o próximo mês vazio">Duplicar para o próximo</button>
+   </div></div></div>
  <div style="display:flex;gap:8px;flex-wrap:wrap">
   <button class="sec" onclick="abrirPJ()">Empresa (PJ)</button>
+  <button class="sec" onclick="desfazer()" title="Desfaz o último lançamento, edição ou exclusão">Desfazer</button>
   <button class="sec" onclick="fazerBackup()">Fazer backup</button>
   <button class="sec" onclick="abrirConta()">Minha conta</button>
   <button class="sec" onclick="sair()">Sair</button>
@@ -315,6 +321,10 @@ input.rot{background:#0c1017;border:1px solid var(--line)}
 <div id="toast"></div>
 <script>
 let E=null,USUARIO=null;
+let MES_PF=null; // mês escolhido no seletor (AAAA-MM); vazio = mês corrente
+function mesCorrente(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function mesAtualPF(){return MES_PF||mesCorrente();}
+function urlMes(base){return base+(base.includes('?')?'&':'?')+'mes='+encodeURIComponent(mesAtualPF());}
 const fmt=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const v=id=>document.getElementById(id).value;
@@ -374,10 +384,25 @@ async function redefinir(){
 async function iniciarApp(nome){
  USUARIO=nome;
  mostrar('escolha');}
+async function trocarMes(m){
+ if(!m){toast('Escolha um mês.',true);return;}
+ MES_PF=m;
+ const j=await api('GET',urlMes('/api/estado'));
+ if(j&&j.categorias)render(j); else if(j&&j.erro)toast(j.erro,true);}
+function proximoMes(m){const [a,b]=m.split('-').map(Number);const d=new Date(a,b,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+async function duplicarMesAtual(){
+ const origem=mesAtualPF(), destino=proximoMes(origem);
+ if(!confirm('Copiar as categorias e a receita de '+origem+' para '+destino+'?\n\nOs lançamentos não são copiados. Se '+destino+' já tiver orçamento, nada muda.'))return;
+ const j=await api('POST','/api/duplicar-mes',{origem:origem,destino:destino});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ MES_PF=destino; $('seletor_mes').value=destino;
+ if(j.estado)render(j.estado);
+ toast('Duplicado: '+j.copiadas+' categorias para '+destino+'.');}
 async function iniciarPF(){
  $('ola').textContent='Olá, '+USUARIO+' · seu orçamento do mês';
+ $('seletor_mes').value=mesAtualPF();
  mostrar('app');
- const j=await api('GET','/api/estado');
+ const j=await api('GET',urlMes('/api/estado'));
  if(j&&j.categorias)render(j);}
 async function sair(){
  await api('POST','/api/sair',{});
@@ -430,7 +455,7 @@ function render(s){
   h+=`<div class="alerta ruim"><b>Atenção: suas despesas superam a receita em ${fmt(-r.saldo)}.</b><br>Reduza as categorias acima da meta. Também pode buscar um empréstimo, resgatar investimentos ou usar uma entrada extra. O orçamento precisa fechar em zero.</div>`;
  }else if(r.status==='sobra'){
   h+=`<div class="alerta ok"><b>Parabéns: você teve sobra de ${fmt(r.saldo)} no mês.</b>`;
-  if(r.aplicar_reserva>0)h+=`<br>${fmt(r.aplicar_reserva)} podem completar a Reserva de Emergência.<div style="margin-top:8px"><button onclick="aplicarReserva()">Levar para a Reserva de Emergência</button></div>`;
+  if(r.aplicar_reserva>0)h+=`<br>${fmt(r.aplicar_reserva)} podem completar a Reserva de Emergência.<div style="margin-top:8px"><button onclick="pedirConfirmacaoReserva(${r.aplicar_reserva})">Levar para a Reserva de Emergência</button></div>`;
   if(r.sobra_investir>0)h+=`<br>${fmt(r.sobra_investir)} podem ir para investimentos de curto ou longo prazo.`;
   h+='</div>';
  }else{
@@ -507,11 +532,11 @@ function renderRegras(alertas){
  const el=$('regras'); if(!el)return;
  el.innerHTML=(alertas||[]).map(a=>`<div class="regra ${a.nivel==='ruim'?'ruim':'aviso'}"><b>${esc(a.titulo)}</b>${esc(a.texto)}</div>`).join('');}
 async function carregarIndicador(){
- const j=await api('GET','/api/indicador');
+ const j=await api('GET',urlMes('/api/indicador'));
  if(!j||j.erro)return;
  renderIndicador(j.indicador); renderRegras(j.alertas);}
 async function abrirCheckin(){
- const j=await api('GET','/api/checkin');
+ const j=await api('GET',urlMes('/api/checkin'));
  if(!j||j.erro){toast((j&&j.erro)||'Não foi possível montar o check-in.',true);return;}
  renderIndicador(j.indicador); renderRegras(j.alertas);
  const passos=(j.passos||[]);
@@ -528,21 +553,30 @@ function pizza(cats){
   leg+=`<div style="display:flex;gap:8px;align-items:center;font-size:13px;margin:5px 0"><span style="width:12px;height:12px;border-radius:3px;background:${cor}"></span>${esc(it.n)} · ${fmt(it.v)} · ${(f*100).toFixed(1)}%</div>`;});
  return `<div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><svg width="180" height="180" viewBox="0 0 180 180">${circ}<text x="90" y="86" text-anchor="middle" fill="#8a94a6" font-size="12">Total realizado</text><text x="90" y="106" text-anchor="middle" fill="#d4af37" font-size="13" font-weight="700">${fmt(total)}</text></svg><div>${leg}</div></div>`;}
 
-function salvarReceitas(){return aplicar(api('PUT','/api/receitas',{salario:v('salario'),outras:v('outras'),investimentos:v('investimentos')}));}
+function salvarReceitas(){return aplicar(api('PUT',urlMes('/api/receitas'),{salario:v('salario'),outras:v('outras'),investimentos:v('investimentos')}));}
 async function aplicar(p){const j=await p; if(j&&j.erro){toast(j.erro,true);return j;} if(j&&j.categorias)render(j); return j;}
 function novaCategoria(){
- aplicar(api('POST','/api/categorias',{nome:v('cat_nome'),pct:v('cat_pct')})).then(j=>{if(j&&j.categorias){$('cat_nome').value='';$('cat_pct').value='';}});}
+ aplicar(api('POST',urlMes('/api/categorias'),{nome:v('cat_nome'),pct:v('cat_pct')})).then(j=>{if(j&&j.categorias){$('cat_nome').value='';$('cat_pct').value='';}});}
 function editCat(id,campo,val){aplicar(api('PUT','/api/categorias/'+id,{[campo]:val}));}
 function editRealCat(id,val){aplicar(api('PUT','/api/categorias/'+id+'/realizado',{realizado:val}));}
 function delCat(id){if(confirm('Excluir esta categoria e todos os seus lançamentos?'))aplicar(api('DELETE','/api/categorias/'+id));}
-function addDesp(cid){aplicar(api('POST','/api/despesas',{categoria_id:cid,descricao:$('pn_d').value,valor:$('pn_v').value}));}
+function addDesp(cid){aplicar(api('POST',urlMes('/api/despesas'),{categoria_id:cid,descricao:$('pn_d').value,valor:$('pn_v').value}));}
 function editDesp(id,campo,val){aplicar(api('PUT','/api/despesas/'+id,{[campo]:val}));}
 function delDesp(id){if(confirm('Excluir este lançamento?'))aplicar(api('DELETE','/api/despesas/'+id));}
+function pedirConfirmacaoReserva(valor){
+ if(!confirm('Levar '+fmt(valor)+' da sobra do mês para a Reserva de Emergência?\n\nEsse valor sai do dinheiro livre deste mês e vai para a reserva.'))return;
+ aplicarReserva();}
 async function aplicarReserva(){
- const j=await api('POST','/api/levar-reserva',{});
+ const j=await api('POST',urlMes('/api/levar-reserva'),{});
  if(!j)return; if(j.erro){toast(j.erro,true);return;}
  if(j.estado)render(j.estado);
  toast(j.lancado?'Levado para a Reserva de Emergência: '+fmt(j.valor):(j.mensagem||'Nada a levar.'), !j.lancado);}
+async function desfazer(){
+ const j=await api('POST','/api/desfazer',{});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ if(j.estado)render(j.estado);
+ const quem={criar:'a criação do lançamento',editar:'a edição do lançamento',excluir:'a exclusão do lançamento'}[j.desfeito]||'a última ação';
+ toast('Desfeito: '+quem+'.');}
 async function fazerBackup(){const j=await api('POST','/api/backup');if(j&&j.arquivo)toast('Backup salvo: '+j.arquivo);else if(j&&j.erro)toast(j.erro,true);}
 
 // ---- pessoa jurídica (PJ) ----

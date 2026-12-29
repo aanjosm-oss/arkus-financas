@@ -1,122 +1,3 @@
-def _redefinir(d, uid):
-    t = texto_de(d, "token")
-    senha = senha_valida(d.get("senha"))
-    if d.get("senha") != d.get("confirma"):
-        raise ValueError("As senhas não coincidem")
-    with conn() as c:
-        r = c.execute("SELECT usuario_id FROM redefinicoes WHERE token_hash=? AND usado=0 AND expira_em>?",
-                      (_h(t), iso(agora()))).fetchone()
-        if not r:
-            raise ValueError("Link inválido ou expirado. Peça um novo na tela de entrada.")
-        c.execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (hash_senha(senha), r["usuario_id"]))
-        c.execute("UPDATE redefinicoes SET usado=1 WHERE token_hash=?", (_h(t),))
-        c.execute("DELETE FROM sessoes WHERE usuario_id=?", (r["usuario_id"],))
-        c.execute("DELETE FROM tentativas WHERE email=(SELECT email FROM usuarios WHERE id=?)", (r["usuario_id"],))
-    return 200, {"ok": True}
-
-
-@rota("POST", r"/api/senha")
-def _alterar_senha(d, uid):
-    atual = texto_de(d, "atual")
-    nova = senha_valida(d.get("nova"))
-    if d.get("nova") != d.get("confirma"):
-        raise ValueError("As senhas não coincidem")
-    with conn() as c:
-        u = c.execute("SELECT senha_hash FROM usuarios WHERE id=?", (uid,)).fetchone()
-        if not confere_senha(atual, u["senha_hash"]):
-            raise ValueError("A senha atual não confere")
-        c.execute("UPDATE usuarios SET senha_hash=? WHERE id=?", (hash_senha(nova), uid))
-        c.execute("DELETE FROM sessoes WHERE usuario_id=? AND token_hash!=?", (uid, _h(texto_de(d, "_token"))))
-    return 200, {"ok": True}
-
-
-@rota("POST", r"/api/conta/excluir")
-def _excluir_conta(d, uid):
-    senha = texto_de(d, "senha")
-    with conn() as c:
-        u = c.execute("SELECT senha_hash FROM usuarios WHERE id=?", (uid,)).fetchone()
-        if not confere_senha(senha, u["senha_hash"]):
-            raise ValueError("Senha incorreta. Nada foi excluído.")
-        # A cascata apaga sessões, orçamento e todos os lançamentos do usuário.
-        c.execute("DELETE FROM usuarios WHERE id=?", (uid,))
-    return 200, {"ok": True}, {"Set-Cookie": cookie_sessao("", apagar=True)}
-
-
-@rota("GET", r"/api/exportar")
-def _exportar(d, uid):
-    with conn() as c:
-        u = c.execute("SELECT nome, email FROM usuarios WHERE id=?", (uid,)).fetchone()
-        r = _receita(c, uid)
-        cats = []
-        for row in c.execute("SELECT id, nome, pct FROM categorias WHERE usuario_id=? ORDER BY ordem, id", (uid,)):
-            ds = [dict(x) for x in c.execute(
-                "SELECT descricao, valor, criado_em FROM despesas WHERE categoria_id=? AND usuario_id=? ORDER BY id",
-                (row["id"], uid))]
-            cats.append({"nome": row["nome"], "percentual": row["pct"], "lancamentos": ds})
-    with conn() as c:
-        emp_todas = [dict(x) for x in c.execute("SELECT * FROM empresas WHERE usuario_id=? ORDER BY id", (uid,))]
-        pj_meses = [dict(x) for x in c.execute(
-            "SELECT empresa_id, mes, meta_faturamento, faturamento_real FROM pj_meses WHERE usuario_id=? ORDER BY mes", (uid,))]
-        pj_custos = [dict(x) for x in c.execute(
-            "SELECT empresa_id, mes, grupo, item, valor FROM pj_custos WHERE usuario_id=? ORDER BY id", (uid,))]
-    dados = {"gerado_em": iso(agora()), "conta": dict(u), "receitas": dict(r), "categorias": cats,
-             "empresas": emp_todas, "pj_meses": pj_meses, "pj_custos": pj_custos,
-             "pj_percentuais": _pj_pct_export(uid)}
-    return 200, dados, {"Content-Disposition": 'attachment; filename="arkus-meus-dados.json"'}
-
-
-# -- orçamento: todas as operações filtram pelo usuário logado --
-@rota("GET", r"/api/estado")
-def _get_estado(d, uid):
-    return 200, estado(uid)
-
-
-@rota("PUT", r"/api/receitas")
-def _put_receitas(d, uid):
-    with conn() as c:
-        atual = _receita(c, uid)
-        s = money(d["salario"], "Salário / Renda") if "salario" in d else atual["salario"]
-        o = money(d["outras"], "Outras Rendas") if "outras" in d else atual["outras"]
-        i = money(d["investimentos"], "Investimentos") if "investimentos" in d else atual["investimentos"]
-        c.execute("UPDATE receitas SET salario=?, outras=?, investimentos=? WHERE usuario_id=?", (s, o, i, uid))
-    disparar_alertas(uid)
-    return 200, estado(uid)
-
-
-@rota("POST", r"/api/categorias")
-def _post_categoria(d, uid):
-    nome = txt(d.get("nome"), "Nome da categoria", 60)
-    pct = money(d.get("pct", 0), "Percentual", 0, 100)
-    with conn() as c:
-        ordem = c.execute("SELECT COALESCE(MAX(ordem), -1) + 1 FROM categorias WHERE usuario_id=?", (uid,)).fetchone()[0]
-        c.execute("INSERT INTO categorias (usuario_id, nome, pct, ordem) VALUES (?,?,?,?)", (uid, nome, pct, ordem))
-    disparar_alertas(uid)
-    return 201, estado(uid)
-
-
-def _categoria_do_usuario(c, uid, cid):
-    if not c.execute("SELECT 1 FROM categorias WHERE id=? AND usuario_id=?", (cid, uid)).fetchone():
-        raise LookupError("categoria não encontrada")
-
-
-@rota("PUT", r"/api/categorias/(\d+)")
-def _put_categoria(d, uid, cid):
-    cid = inteiro(cid, "Categoria")
-    with conn() as c:
-        _categoria_do_usuario(c, uid, cid)
-        if "nome" in d:
-            c.execute("UPDATE categorias SET nome=? WHERE id=? AND usuario_id=?",
-                      (txt(d["nome"], "Nome da categoria", 60), cid, uid))
-        if "sugerido" in d:  # edição pelo valor em R$: o percentual é recalculado pela receita
-            valor = money(d["sugerido"], "Valor sugerido")
-            rec = c.execute("SELECT salario + outras AS rec FROM receitas WHERE usuario_id=?", (uid,)).fetchone()["rec"]
-            if rec <= 0:
-                raise ValueError("Informe a receita do mês antes de definir valores sugeridos")
-            pct_calc = valor / rec * 100
-            if pct_calc > 100:
-                raise ValueError("O valor sugerido não pode ser maior que a receita do mês")
-            c.execute("UPDATE categorias SET pct=? WHERE id=? AND usuario_id=?", (round(pct_calc, 2), cid, uid))
-        if "pct" in d:
             c.execute("UPDATE categorias SET pct=? WHERE id=? AND usuario_id=?",
                       (money(d["pct"], "Percentual", 0, 100), cid, uid))
     disparar_alertas(uid)
@@ -138,12 +19,17 @@ def _post_despesa(d, uid):
     cid = inteiro(d.get("categoria_id"), "Categoria")
     desc = txt(d.get("descricao"), "Descrição", 80)
     valor = money(d.get("valor"), "Valor")
+    mes = mes_do(d)
     with conn() as c:
-        _categoria_do_usuario(c, uid, cid)
-        c.execute("INSERT INTO despesas (usuario_id, categoria_id, descricao, valor, criado_em) VALUES (?,?,?,?,?)",
-                  (uid, cid, desc, valor, iso(agora())))
+        # a categoria precisa ser deste mês: um lançamento nunca cai no mês de outra categoria
+        if not c.execute("SELECT 1 FROM categorias WHERE id=? AND usuario_id=? AND mes=?", (cid, uid, mes)).fetchone():
+            raise LookupError("categoria não encontrada neste mês")
+        cur = c.execute("INSERT INTO despesas (usuario_id, mes, categoria_id, descricao, valor, criado_em) VALUES (?,?,?,?,?,?)",
+                        (uid, mes, cid, desc, valor, iso(agora())))
+        registrar_acao(c, uid, "criar", None, {"id": cur.lastrowid, "mes": mes, "categoria_id": cid, "descricao": desc,
+                                               "valor": valor, "criado_em": iso(agora())})
     disparar_alertas(uid)
-    return 201, estado(uid)
+    return 201, estado(uid, mes)
 
 
 def _despesa_do_usuario(c, uid, did):
@@ -156,12 +42,17 @@ def _put_despesa(d, uid, did):
     did = inteiro(did, "Lançamento")
     with conn() as c:
         _despesa_do_usuario(c, uid, did)
+        antes = dict(c.execute("SELECT id, mes, categoria_id, descricao, valor, criado_em FROM despesas WHERE id=? AND usuario_id=?",
+                               (did, uid)).fetchone())
         if "descricao" in d:
             c.execute("UPDATE despesas SET descricao=? WHERE id=? AND usuario_id=?",
                       (txt(d["descricao"], "Descrição", 80), did, uid))
         if "valor" in d:
             c.execute("UPDATE despesas SET valor=? WHERE id=? AND usuario_id=?",
                       (money(d["valor"], "Valor"), did, uid))
+        depois = dict(c.execute("SELECT id, mes, categoria_id, descricao, valor, criado_em FROM despesas WHERE id=? AND usuario_id=?",
+                                (did, uid)).fetchone())
+        registrar_acao(c, uid, "editar", antes, depois)
     disparar_alertas(uid)
     return 200, estado(uid)
 
@@ -170,10 +61,48 @@ def _put_despesa(d, uid, did):
 def _del_despesa(d, uid, did):
     did = inteiro(did, "Lançamento")
     with conn() as c:
-        if c.execute("DELETE FROM despesas WHERE id=? AND usuario_id=?", (did, uid)).rowcount == 0:
+        linha = c.execute("SELECT id, mes, categoria_id, descricao, valor, criado_em FROM despesas WHERE id=? AND usuario_id=?",
+                          (did, uid)).fetchone()
+        if linha is None:
             raise LookupError("lançamento não encontrado")
+        c.execute("DELETE FROM despesas WHERE id=? AND usuario_id=?", (did, uid))
+        registrar_acao(c, uid, "excluir", dict(linha), None)
     disparar_alertas(uid)
     return 200, estado(uid)
+
+
+@rota("POST", r"/api/desfazer")
+def _desfazer(d, uid):
+    """Desfaz a última ação de lançamento da conta, uma única vez. Depois de desfeita, a ação some:
+    um segundo pedido responde que não há o que desfazer."""
+    with conn() as c:
+        r = c.execute("SELECT tipo, dados FROM ultima_acao WHERE usuario_id=?", (uid,)).fetchone()
+        if r is None:
+            raise ValueError("Não há nenhuma ação para desfazer.")
+        dados = json.loads(r["dados"])
+        tipo, antes, depois = r["tipo"], dados.get("antes"), dados.get("depois")
+        if tipo == "criar":
+            # desfazer uma criação: apaga o lançamento criado, se ainda existir
+            c.execute("DELETE FROM despesas WHERE id=? AND usuario_id=?", (depois["id"], uid))
+        elif tipo == "excluir":
+            # desfazer uma exclusão: recria a mesma linha (mesmo id) se o id ainda estiver livre
+            if c.execute("SELECT 1 FROM despesas WHERE id=?", (antes["id"],)).fetchone():
+                raise ValueError("Não foi possível desfazer: esse lançamento já existe de novo.")
+            c.execute("INSERT INTO despesas (id, usuario_id, mes, categoria_id, descricao, valor, criado_em) VALUES (?,?,?,?,?,?,?)",
+                      (antes["id"], uid, antes.get("mes") or mes_corrente(), antes["categoria_id"], antes["descricao"],
+                       antes["valor"], antes["criado_em"]))
+        elif tipo == "editar":
+            # desfazer uma edição: volta descrição e valor ao estado anterior, se a linha ainda existir
+            if not c.execute("SELECT 1 FROM despesas WHERE id=? AND usuario_id=?", (antes["id"], uid)).fetchone():
+                raise ValueError("Não foi possível desfazer: o lançamento não existe mais.")
+            c.execute("UPDATE despesas SET descricao=?, valor=? WHERE id=? AND usuario_id=?",
+                      (antes["descricao"], antes["valor"], antes["id"], uid))
+        else:
+            raise ValueError("Tipo de ação desconhecido.")
+        c.execute("DELETE FROM ultima_acao WHERE usuario_id=?", (uid,))
+    mes_acao = (antes or depois or {}).get("mes") or mes_corrente()
+    disparar_alertas(uid)
+    return 200, {"desfeito": tipo, "estado": estado(uid, mes_acao)}
 
 
 @rota("PUT", r"/api/categorias/(\d+)/realizado")
@@ -207,9 +136,10 @@ def _put_realizado_categoria(d, uid, cid):
 @rota("POST", r"/api/levar-reserva")
 def _levar_reserva(d, uid):
     """Leva a sobra do mês para a Reserva de Emergência. O valor é calculado aqui, no momento do pedido,
-    e nunca passa da falta da reserva. Um segundo pedido, sem sobra nova, não lança nada."""
+    no mês pedido, e nunca passa da falta da reserva. Um segundo pedido, sem sobra nova, não lança nada."""
+    mes = mes_do(d)
     with conn() as c:
-        est = estado(uid)
+        est = estado(uid, mes)
         r = est["resumo"]
         if r["reserva_id"] is None:
             raise ValueError("Crie uma categoria de Reserva de Emergência para receber a sobra.")
@@ -217,10 +147,40 @@ def _levar_reserva(d, uid):
         if valor <= 0:
             return 200, {"lancado": False, "valor": 0.0, "estado": est,
                          "mensagem": "Não há sobra a levar para a reserva neste momento."}
-        c.execute("INSERT INTO despesas (usuario_id, categoria_id, descricao, valor, criado_em) VALUES (?,?,?,?,?)",
-                  (uid, r["reserva_id"], "Sobra do mês para reserva", valor, iso(agora())))
+        c.execute("INSERT INTO despesas (usuario_id, mes, categoria_id, descricao, valor, criado_em) VALUES (?,?,?,?,?,?)",
+                  (uid, mes, r["reserva_id"], "Sobra do mês para reserva", valor, iso(agora())))
     disparar_alertas(uid)
-    return 201, {"lancado": True, "valor": valor, "estado": estado(uid)}
+    return 201, {"lancado": True, "valor": valor, "estado": estado(uid, mes)}
+
+
+@rota("POST", r"/api/duplicar-mes")
+def _duplicar_mes(d, uid):
+    """Copia as categorias (nome, percentual, ordem) e a receita de um mês para outro. NÃO copia os
+    lançamentos: cada mês começa com o realizado zerado. Recusa se o destino já tem orçamento,
+    para nunca sobrescrever o que o usuário já lançou."""
+    origem = mes_do({"mes": d.get("origem")})
+    destino = mes_valido(d.get("destino"))
+    if origem == destino:
+        raise ValueError("O mês de destino é o mesmo de origem.")
+    with conn() as c:
+        ja_tem = c.execute("SELECT COUNT(*) FROM categorias WHERE usuario_id=? AND mes=?", (uid, destino)).fetchone()[0]
+        if ja_tem:
+            raise ValueError("Esse mês já tem categorias. Escolha um mês vazio para duplicar.")
+        cats = c.execute("SELECT nome, pct, ordem FROM categorias WHERE usuario_id=? AND mes=? ORDER BY ordem, id",
+                         (uid, origem)).fetchall()
+        if not cats:
+            raise ValueError("O mês de origem não tem categorias para copiar.")
+        rec = c.execute("SELECT salario, outras, investimentos FROM receitas WHERE usuario_id=? AND mes=?",
+                        (uid, origem)).fetchone()
+        c.execute("INSERT INTO receitas (usuario_id, mes, salario, outras, investimentos) VALUES (?,?,?,?,?) "
+                  "ON CONFLICT(usuario_id, mes) DO NOTHING",
+                  (uid, destino, rec["salario"] if rec else 0, rec["outras"] if rec else 0,
+                   rec["investimentos"] if rec else 0))
+        for k in cats:
+            c.execute("INSERT INTO categorias (usuario_id, mes, nome, pct, ordem) VALUES (?,?,?,?,?)",
+                      (uid, destino, k["nome"], k["pct"], k["ordem"]))
+    disparar_alertas(uid)
+    return 201, {"copiadas": len(cats), "origem": origem, "destino": destino, "estado": estado(uid, destino)}
 
 
 @rota("GET", r"/api/indicador")
@@ -936,10 +896,14 @@ class Handler(BaseHTTPRequestHandler):
             if uid is None:
                 return self._send(401, {"erro": "Sessão expirada. Entre novamente."})
         try:
+            url_params = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             if metodo in ("POST", "PUT"):
                 d = self._corpo()
+                # escrita também aceita parâmetros da URL (ex.: ?mes=2026-11); o corpo tem prioridade
+                for k, v in url_params.items():
+                    d.setdefault(k, v)
             else:  # GET: parâmetros da URL (ex.: ?mes=2026-11) chegam como dicionário
-                d = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+                d = url_params
             if metodo == "POST" and "_token" not in d:
                 d["_token"] = self._token()
             resultado = fn(d, uid, *grupos) if grupos else fn(d, uid)
