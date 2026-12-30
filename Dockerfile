@@ -6,11 +6,14 @@ ENV PYTHONUNBUFFERED=1 \
     ARKUS_DATA=/var/data
 
 WORKDIR /app
-# Servidor: o app.py vem em duas partes (o conector não aceita o arquivo inteiro de uma vez); juntamos no build.
-# Interface: o arquivo c31f1afdb766b5e3.html (versão da Rodada 3, SHA 2d8ee81e) é copiado como pagina.html.
-COPY arkus-pj-entrega_app_r3a.py arkus-pj-entrega_app_r3b.py ./
-RUN cat arkus-pj-entrega_app_r3a.py arkus-pj-entrega_app_r3b.py > app.py && rm arkus-pj-entrega_app_r3a.py arkus-pj-entrega_app_r3b.py
-COPY c31f1afdb766b5e3.html ./pagina.html
+# Os arquivos estão com os nomes dos links (é como foram baixados); o build os renomeia.
+# Servidor: duas partes, juntadas em app.py.
+COPY 6d74571f64049139.py 7205c341c2cb6728.py ./
+RUN cat 6d74571f64049139.py 7205c341c2cb6728.py > app.py && rm 6d74571f64049139.py 7205c341c2cb6728.py
+# Open Finance: módulo de conexão com a Belvo.
+COPY 6a4a3e84f20fc2d6.py ./belvo_motor.py
+# Interface.
+COPY 733808a1dda0e5a6.html ./pagina.html
 COPY logo.png ./
 
 RUN mkdir -p /var/data && useradd --create-home arkus && chown -R arkus /var/data
