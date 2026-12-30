@@ -1,0 +1,924 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ARKUS-Finanças</title>
+<style>
+:root{--bg:#07090d;--card:#12161e;--line:#222a38;--txt:#e8ecf3;--mut:#8a94a6;--ouro:#d4af37;--verde:#2e7d32;--verm:#c62828;--az:#1565c0}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,Segoe UI,Arial,sans-serif;color:var(--txt);min-height:100vh;
+background:radial-gradient(1200px 600px at 10% -10%,#1b2433,transparent),var(--bg)}
+.hide{display:none!important}
+/* entrada */
+#entrada{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.caixa{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.45)}
+.caixa img{display:block;width:150px;height:150px;margin:0 auto 6px;border-radius:14px}
+.lema{text-align:center;color:var(--mut);font-size:13px;margin:0 0 18px}
+h1{font-size:20px;margin:0 0 4px;text-align:center;letter-spacing:.5px}
+h1 span{color:var(--ouro)}
+label{display:block;font-size:12px;color:var(--mut);margin:12px 0 4px}
+input{width:100%;background:#0c1017;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:14px}
+input:focus{outline:none;border-color:var(--ouro)}
+select{width:100%;background:#0c1017;border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:10px 12px;font-size:14px}
+.senha{position:relative}.senha input{padding-right:44px}
+.olho{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:transparent;padding:6px 8px;color:var(--mut);font-size:16px}
+button{background:var(--az);color:#fff;border:0;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:600;font-size:14px}
+button:disabled{opacity:.5;cursor:default}
+button.sec{background:#1d2431}button.perigo{background:var(--verm)}
+.bloco{width:100%;margin-top:16px}
+.link{background:none;color:var(--ouro);padding:6px 0;font-weight:600;font-size:13px;margin-top:10px;width:100%}
+.aba{display:flex;gap:6px;margin-bottom:6px}.aba button{flex:1;background:#1d2431;color:var(--mut)}
+.aba button.on{background:var(--ouro);color:#111}
+.msg{margin-top:12px;padding:10px 12px;border-radius:10px;font-size:13px;line-height:1.5}
+.msg.erro{background:rgba(198,40,40,.18);border:1px solid var(--verm)}
+.msg.ok{background:rgba(46,125,50,.18);border:1px solid var(--verde)}
+.termos{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:var(--mut);margin-top:12px;line-height:1.5}
+.termos input{width:auto;margin-top:3px}
+details{margin-top:10px;font-size:12px;color:var(--mut)}
+details p{line-height:1.6}
+.forca{font-size:12px;margin-top:6px;color:var(--mut)}
+/* app */
+header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:10px}
+header .marca{display:flex;align-items:center;gap:12px}
+header img{width:44px;height:44px;border-radius:10px}
+h2{font-size:14px;margin:0 0 12px;color:var(--ouro);text-transform:uppercase;letter-spacing:1px}
+main{display:grid;grid-template-columns:340px 1fr;gap:20px;padding:24px 32px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{color:var(--mut);font-weight:600;text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid #1a2130;vertical-align:middle}
+.n{text-align:right}
+tr.cat td{font-weight:700;background:#171d28}
+tr.sub td:first-child{padding-left:26px}
+.pos{color:#66bb6a}.neg{color:#ef5350}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:#0c1017;border:1px solid var(--line);border-radius:14px;padding:14px}
+.kpi small{color:var(--mut)}.kpi b{display:block;font-size:19px;margin-top:4px}
+.alerta{margin-top:12px;padding:14px;border-radius:12px;font-size:14px;line-height:1.6}
+.ok{background:rgba(46,125,50,.18);border:1px solid var(--verde)}
+.ruim{background:rgba(198,40,40,.18);border:1px solid var(--verm)}
+.aviso{background:rgba(245,127,23,.15);border:1px solid #f57f17}
+#toast{position:fixed;bottom:22px;right:22px;background:#1d2431;border:1px solid var(--ouro);padding:12px 16px;border-radius:12px;display:none;max-width:420px;z-index:9}
+input.rot{background:#0c1017;border:1px solid var(--line)}
+@media(max-width:900px){main{grid-template-columns:1fr;padding:16px}.kpis{grid-template-columns:1fr}}
+.split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px;align-items:start}
+.catrow{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;background:#0f141c}
+.catrow.sel{border-color:var(--ouro)}
+.cabeca{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
+.linkcat{background:none;color:var(--txt);padding:0;font-size:15px;font-weight:700;text-align:left}
+.linkcat small{color:var(--mut);font-weight:400;font-size:12px;margin-left:8px}
+.barra{height:8px;background:#0c1017;border:1px solid var(--line);border-radius:6px;overflow:hidden;margin:10px 0}
+.barra div{height:100%}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.nums label{margin:0;font-size:11px}
+.nums input{padding:8px 10px;font-size:13px;text-align:right}
+.painel{border:1px solid var(--line);border-radius:14px;padding:14px;background:#0f141c;position:sticky;top:16px}
+.ph{display:flex;gap:8px;align-items:center}
+.ph input.nomecat{flex:1;min-width:0;font-weight:700}
+.mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.mini div{background:#0c1017;border:1px solid var(--line);border-radius:10px;padding:8px}
+.mini small{display:block;color:var(--mut);font-size:11px}
+.mini b{font-size:14px}
+.painel h3{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:1px;margin:16px 0 8px}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:6px;margin-bottom:6px}
+.lrow input{padding:7px 9px;font-size:13px}
+.lrow input.val,.novo input.val{text-align:right}
+.novo{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:6px}
+.novo input{padding:8px 10px;font-size:13px}
+.vazio{color:var(--mut);font-size:13px;line-height:1.6;margin:10px 0}
+.totcat{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;margin-top:6px}
+.legenda{font-size:12px;color:var(--mut);margin:10px 0 0}
+.indicador{border-radius:16px;padding:16px 18px;margin-bottom:12px;border:1px solid var(--line);background:#0c1017}
+.indicador small{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:1px}
+.indicador b{display:block;font-size:28px;margin-top:4px}
+.indicador p{margin:6px 0 0;font-size:13px;line-height:1.5;color:var(--mut)}
+.indicador.folga{border-color:var(--verde);background:rgba(46,125,50,.14)}
+.indicador.apertado{border-color:#f57f17;background:rgba(245,127,23,.12)}
+.indicador.negativo{border-color:var(--verm);background:rgba(198,40,40,.16)}
+.regras{margin-top:10px}
+.regra{padding:10px 12px;border-radius:12px;margin-top:8px;font-size:13px;line-height:1.5}
+.regra b{display:block;margin-bottom:2px}
+.regra.ruim{background:rgba(198,40,40,.16);border:1px solid var(--verm)}
+.regra.aviso{background:rgba(245,127,23,.12);border:1px solid #f57f17}
+.checkin{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.checkin .legenda{margin:0}
+@media(max-width:900px){.split{grid-template-columns:1fr}.painel{position:static}}
+@media(max-width:480px){.nums{grid-template-columns:1fr}.lrow,.novo{grid-template-columns:1fr 1fr}.lrow button,.novo button{grid-column:span 2}}
+</style></head><body>
+
+<!-- ENTRADA: entrar, criar conta, esqueci a senha -->
+<div id="entrada">
+ <div class="caixa">
+  <img src="/logo.png" alt="ARKUS">
+  <h1>ARKUS<span>·</span>Finanças</h1>
+  <p class="lema">Seu orçamento, com clareza e segurança.</p>
+
+  <div class="aba"><button id="ab_entrar" class="on" onclick="modo('entrar')">Entrar</button><button id="ab_criar" onclick="modo('criar')">Criar conta</button></div>
+
+  <div id="f_entrar">
+   <label>E-mail</label><input id="l_email" type="email" autocomplete="username">
+   <label>Senha</label>
+   <div class="senha"><input id="l_senha" type="password" autocomplete="current-password"><button class="olho" type="button" onclick="olho('l_senha',this)" title="Mostrar senha">👁</button></div>
+   <button class="bloco" onclick="entrar()">Entrar</button>
+   <button class="link" onclick="modo('esqueci')">Esqueci a senha</button>
+  </div>
+
+  <div id="f_criar" class="hide">
+   <label>Nome</label><input id="c_nome" maxlength="80" autocomplete="given-name">
+   <label>E-mail</label><input id="c_email" type="email" autocomplete="email">
+   <label>CPF</label><input id="c_cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" autocomplete="off" oninput="mascaraCpf(this)">
+   <label>Senha (mín. 8, com letra, número e símbolo)</label>
+   <div class="senha"><input id="c_senha" type="password" autocomplete="new-password" oninput="forca()"><button class="olho" type="button" onclick="olho('c_senha',this)" title="Mostrar senha">👁</button></div>
+   <div id="forca" class="forca"></div>
+   <label>Confirme a senha</label>
+   <div class="senha"><input id="c_confirma" type="password" autocomplete="new-password"><button class="olho" type="button" onclick="olho('c_confirma',this)" title="Mostrar senha">👁</button></div>
+   <div class="termos"><input type="checkbox" id="c_aceite"><span>Li e aceito os Termos de Uso e a Política de Privacidade (LGPD). Seus dados são usados só para o seu orçamento.</span></div>
+   <details><summary>Ler os termos completos</summary>
+    <p><b>Termos de uso.</b> O ARKUS-Finanças ajuda você a planejar receitas e despesas. As informações são de sua responsabilidade. Não somos instituição financeira e não garantimos rentabilidade de investimentos ou taxas de crédito.</p>
+    <p><b>LGPD (Lei 13.709/2018).</b> Guardamos seu nome, e-mail e os lançamentos do orçamento para prestar o serviço. Sua senha é guardada apenas em forma protegida (hash). Você pode exportar seus dados e excluir sua conta a qualquer momento, pela tela "Minha conta".</p>
+    <p><b>Confidencialidade e propriedade.</b> Os dados financeiros que você insere são sigilosos. O software, a marca e o layout pertencem à TP Capital Wealth SA. É proibido copiar, plagiar, fazer engenharia reversa ou usar o sistema para extrair dados de outros usuários.</p>
+   </details>
+   <button class="bloco" onclick="criarConta()">Cadastrar</button>
+  </div>
+
+  <div id="f_esqueci" class="hide">
+   <p class="lema" style="margin-top:0">Informe seu e-mail. Se ele estiver cadastrado, enviaremos um link para criar uma nova senha.</p>
+   <label>E-mail</label><input id="e_email" type="email">
+   <button class="bloco" onclick="esqueci()">Enviar link</button>
+   <button class="link" onclick="modo('entrar')">Voltar para entrar</button>
+  </div>
+
+  <div id="f_redefinir" class="hide">
+   <p class="lema" style="margin-top:0">Crie uma nova senha.</p>
+   <label>Nova senha (mín. 8, com letra, número e símbolo)</label>
+   <div class="senha"><input id="r_senha" type="password" autocomplete="new-password"><button class="olho" type="button" onclick="olho('r_senha',this)">👁</button></div>
+   <label>Confirme a nova senha</label>
+   <div class="senha"><input id="r_confirma" type="password" autocomplete="new-password"><button class="olho" type="button" onclick="olho('r_confirma',this)">👁</button></div>
+   <button class="bloco" onclick="redefinir()">Salvar nova senha</button>
+  </div>
+
+  <div id="msg_entrada"></div>
+ </div>
+</div>
+
+<!-- APLICATIVO -->
+<div id="app" class="hide">
+<header>
+ <div class="marca"><img src="/logo.png" alt=""><div><b style="font-size:18px">ARKUS<span style="color:var(--ouro)">·</span>Finanças</b><div id="ola" style="color:var(--mut);font-size:13px"></div>
+   <div style="display:flex;gap:6px;align-items:center;margin-top:6px;font-size:12px;color:var(--mut)">
+    <label for="seletor_mes" style="margin:0">Mês</label>
+    <input id="seletor_mes" type="month" style="width:auto;padding:6px 8px;font-size:13px" onchange="trocarMes(this.value)">
+    <button class="sec" style="padding:6px 10px;font-size:12px" onclick="duplicarMesAtual()" title="Copia as categorias e a receita deste mês para o próximo mês vazio">Duplicar para o próximo</button>
+   </div></div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button class="sec" onclick="abrirPJ()">Empresa (PJ)</button>
+  <button class="sec" onclick="desfazer()" title="Desfaz o último lançamento, edição ou exclusão">Desfazer</button>
+  <button class="sec" onclick="fazerBackup()">Fazer backup</button>
+  <button class="sec" onclick="abrirBanco()">Conectar banco</button>
+  <button class="sec" onclick="abrirFila()">Lançamentos do banco</button>
+  <button class="sec" onclick="abrirConta()">Minha conta</button>
+  <button class="sec" onclick="sair()">Sair</button>
+ </div>
+</header>
+<main>
+<section>
+ <div class="card"><h2>Receitas do mês</h2>
+  <label>Salário / Renda (R$)</label><input id="salario" inputmode="decimal" onchange="salvarReceitas()">
+  <label>Outras Rendas (R$)</label><input id="outras" inputmode="decimal" onchange="salvarReceitas()">
+  <label>Investimentos (R$) · não entra na distribuição</label><input id="investimentos" inputmode="decimal" onchange="salvarReceitas()">
+  <p style="color:var(--mut);font-size:12px">Use vírgula para centavos, ex.: 8.000,00</p>
+ </div>
+ <div class="card" style="margin-top:20px"><h2>Nova categoria</h2>
+  <label>Nome</label><input id="cat_nome" maxlength="60">
+  <label>Percentual sugerido (%)</label><input id="cat_pct" inputmode="decimal">
+  <p></p><button onclick="novaCategoria()">Adicionar categoria</button>
+ </div>
+</section>
+<section>
+ <div class="card"><h2>Resumo</h2>
+  <div id="indicador" class="indicador"></div>
+  <div class="kpis" id="kpis"></div>
+  <div id="reserva_bloco" class="card" style="margin:12px 0;padding:14px"></div>
+  <div id="alertas"></div>
+  <div id="regras" class="regras"></div>
+  <div class="checkin"><button class="sec" onclick="abrirCheckin()">Check-in da semana</button>
+   <span id="checkin_txt" class="legenda"></span></div>
+ </div>
+ <div class="card" style="margin-top:20px"><h2>Categorias do mês</h2>
+  <div class="split">
+   <div id="catlist"></div>
+   <div id="catpanel" class="painel"></div>
+  </div>
+ </div>
+<div class="card" style="margin-top:20px"><h2>Para onde foi o dinheiro</h2><div id="pizza"></div></div>
+</section>
+</main>
+</div>
+
+<!-- APLICATIVO PJ -->
+<div id="appPJ" class="hide">
+<header>
+ <div class="marca"><img src="/logo.png" alt=""><div><b style="font-size:18px">ARKUS<span style="color:var(--ouro)">·</span>Finanças</b><div style="color:var(--mut);font-size:13px">Pessoa jurídica · <span id="pj_nome_emp"></span></div></div></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <button class="sec" onclick="voltarPF()">← Pessoa física</button>
+  <button class="sec" onclick="abrirBancoPJ()">Conectar banco da empresa</button>
+  <button class="sec" onclick="abrirConta()">Minha conta</button>
+  <button class="sec" onclick="sair()">Sair</button>
+ </div>
+</header>
+<main>
+<section>
+ <div class="card"><h2>Empresa</h2>
+  <div id="pj_sem_empresa" class="alerta aviso hide"><b>Cadastre a empresa primeiro.</b><br>Sem CNPJ cadastrado, o faturamento e os custos não são gravados. Digite o CNPJ, consulte a Receita e clique em Salvar empresa.</div>
+  <label>CNPJ</label>
+  <div style="display:flex;gap:8px"><input id="pj_cnpj" inputmode="numeric" placeholder="00.000.000/0000-00" style="flex:1"><button class="sec" onclick="consultarCNPJ()">Consultar Receita</button></div>
+  <label>Razão social</label><input id="pj_razao" maxlength="120">
+  <label>Nome fantasia</label><input id="pj_fantasia" maxlength="120">
+  <div style="display:grid;grid-template-columns:90px 1fr;gap:8px">
+   <div><label>UF</label><input id="pj_uf" maxlength="2"></div>
+   <div><label>Município</label><input id="pj_mun" maxlength="80"></div>
+  </div>
+  <label>CNAE (código)</label><input id="pj_cnae" maxlength="7" inputmode="numeric">
+  <label>Descrição do CNAE</label><input id="pj_cnae_desc" maxlength="160">
+  <label>Porte</label><input id="pj_porte" maxlength="40">
+  <label>Situação cadastral</label><input id="pj_situacao" maxlength="40">
+  <label>Segmento (define quais custos entram na DRE sugerida)</label>
+  <select id="pj_seg"><option>Comércio</option><option>Indústria</option><option selected>Serviços</option><option>Outros</option></select>
+  <p></p><button onclick="salvarEmpresa()">Salvar empresa</button>
+ </div>
+ <div class="card" style="margin-top:20px"><h2>Mês e faturamento</h2>
+  <label>Mês</label><input id="pj_mes" type="month" onchange="abrirPJ(this.value)">
+  <label>Meta de faturamento do mês (R$)</label><input id="pj_meta" inputmode="decimal">
+  <label>Faturamento real do mês (R$)</label><input id="pj_real" inputmode="decimal">
+  <p></p><button onclick="salvarMes()">Salvar faturamento</button>
+ </div>
+ <div class="card" style="margin-top:20px"><h2>Lançar custo</h2>
+  <label>Grupo</label><select id="pj_grupo"><option value="">Escolha o grupo</option></select>
+  <label>Descrição</label><input id="pj_item" maxlength="80">
+  <label>Valor (R$)</label><input id="pj_valor" inputmode="decimal" placeholder="0,00">
+  <p></p><button onclick="lancarCusto()">Lançar</button>
+ </div>
+ <div class="card" style="margin-top:20px"><h2>Simular financiamento</h2>
+  <label>Tipo</label><select id="fin_tipo"><option value="veiculo">Veículo</option><option value="imovel">Imóvel</option><option value="pessoal">Crédito pessoal</option><option value="capital_giro">Capital de giro (PJ)</option></select>
+  <label>Valor financiado (R$)</label><input id="fin_valor" inputmode="decimal">
+  <label>Prazo (meses)</label><input id="fin_prazo" inputmode="numeric">
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+   <div><label>Taxa</label><input id="fin_taxa" inputmode="decimal" placeholder="ex.: 2,5"></div>
+   <div><label>Unidade</label><select id="fin_unid"><option value="am">% ao mês</option><option value="aa">% ao ano</option></select></div>
+  </div>
+  <p class="lema" style="text-align:left;font-size:12px;margin:10px 0">Use a taxa que a instituição informou a você. A média do Banco Central é só referência e não garante o preço de nenhuma operação. <a href="https://www.bcb.gov.br/estatisticas/txjuros" target="_blank" rel="noopener" style="color:var(--ouro)">Ver as taxas no site do Banco Central</a>.</p>
+  <button onclick="simular()">Simular</button>
+  <div id="fin_res"></div>
+ </div>
+</section>
+<section>
+ <div class="card"><h2>Resumo do mês</h2>
+  <div class="kpis" id="pj_kpis"></div>
+  <div id="pj_alertas"></div>
+ </div>
+ <div class="card" style="margin-top:20px"><h2>DRE sugerida × realizada</h2>
+  <table><thead><tr><th>Grupo / item</th><th class="n">%</th><th class="n">Sugerido</th><th class="n">Realizado</th><th class="n">Diferença</th><th></th></tr></thead>
+  <tbody id="pj_dre"></tbody></table>
+ </div>
+ <div class="card" style="margin-top:20px"><h2>Últimos 12 meses</h2>
+  <table><thead><tr><th>Mês</th><th class="n">Meta</th><th class="n">Real</th><th class="n">Diferença</th></tr></thead>
+  <tbody id="pj_meses"></tbody></table>
+ </div>
+</section>
+</main>
+</div>
+
+<!-- MINHA CONTA -->
+<div id="bancoPJ" class="hide" style="max-width:560px;margin:30px auto;padding:0 16px">
+ <h2 style="margin-top:0">Conectar banco da empresa</h2>
+ <p style="color:var(--mut);font-size:14px">Com a autorização de um titular com acesso à conta da empresa, o ARKUS-Finanças lê o extrato dos últimos 12 meses da conta da empresa, para organizar o orçamento. Você autoriza diretamente na instituição, dentro do widget da Belvo. O ARKUS-Finanças não recebe a senha bancária.</p>
+ <p style="font-size:13px"><a href="/termos" target="_blank">Ler os termos completos</a></p>
+ <div id="bancoPJ_status" style="font-size:14px;margin:12px 0"></div>
+ <div id="bancoPJ_consent" class="termos" style="margin-top:10px"><input type="checkbox" id="bancoPJ_aceite" onchange="marcaAceitePJ()"><span>Autorizo o ARKUS-Finanças a ler, junto à instituição que eu escolher, os dados de contas, saldos, lançamentos e titularidade da conta da empresa dos últimos 12 meses, para organizar o orçamento da empresa. Posso revogar esta autorização a qualquer momento.</span></div>
+ <div id="bancoPJ_cpf_bloco" class="hide" style="margin-top:12px"><label>CPF do titular com acesso à conta da empresa</label><input id="bancoPJ_cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" oninput="mascaraCpf(this)"></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+  <button id="bancoPJ_conectar" disabled onclick="conectarBancoPJ()">Conectar banco da empresa</button>
+  <button id="bancoPJ_revogar" class="sec hide" onclick="revogarBancoPJ()">Revogar autorização</button>
+  <button class="sec" onclick="voltarPJ()">Voltar</button>
+ </div>
+</div>
+<div id="banco" class="hide" style="max-width:560px;margin:30px auto;padding:0 16px">
+ <h2 style="margin-top:0">Conectar banco</h2>
+ <p style="color:var(--mut);font-size:14px">Com a sua autorização, o ARKUS-Finanças lê o extrato dos últimos 12 meses da sua conta, para organizar o seu orçamento. Você autoriza diretamente na instituição, dentro do widget da Belvo. O ARKUS-Finanças não recebe a sua senha bancária.</p>
+ <p style="font-size:13px"><a href="/termos" target="_blank">Ler os termos completos</a></p>
+ <div id="banco_status" style="font-size:14px;margin:12px 0"></div>
+ <div id="banco_consent" class="termos" style="margin-top:10px"><input type="checkbox" id="banco_aceite" onchange="marcaAceite()"><span>Autorizo o ARKUS-Finanças a ler, junto à instituição que eu escolher, os dados de contas, saldos, lançamentos e titularidade dos últimos 12 meses, para organizar meu orçamento. Posso revogar esta autorização a qualquer momento.</span></div>
+ <div id="banco_cpf_bloco" class="hide" style="margin-top:12px"><label>CPF do titular da conta bancária</label><input id="banco_cpf" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" oninput="mascaraCpf(this)"></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+  <button id="banco_conectar" disabled onclick="conectarBanco()">Conectar banco</button>
+  <button id="banco_revogar" class="sec hide" onclick="revogarBanco()">Revogar autorização</button>
+  <button class="sec" onclick="voltarApp()">Voltar</button>
+ </div>
+</div>
+<div id="fila" class="hide" style="max-width:720px;margin:30px auto;padding:0 16px">
+ <h2 style="margin-top:0">Lançamentos do banco</h2>
+ <p style="color:var(--mut);font-size:14px">Lançamentos que chegaram do banco e ainda não têm categoria. Escolha a categoria do mês de cada um; ou cadastre uma regra para que os próximos entrem sozinhos.</p>
+ <div id="fila_msg" style="font-size:14px;margin:8px 0"></div>
+ <h3 style="margin:18px 0 8px">Não classificados</h3>
+ <div id="fila_lista"></div>
+ <h3 style="margin:22px 0 8px">Regras de classificação</h3>
+ <p style="color:var(--mut);font-size:13px">A palavra-chave é procurada na descrição do banco (sem diferenciar maiúsculas). Quando há mais de uma, vale a mais longa. A categoria é a do mês do lançamento.</p>
+ <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:8px 0">
+  <div><label>Palavra-chave</label><input id="regra_palavra" maxlength="40" placeholder="ex.: POSTO SHELL"></div>
+  <div><label>Categoria (nome)</label><input id="regra_cat" maxlength="60" placeholder="ex.: Transporte"></div>
+  <button onclick="criarRegra()">Cadastrar regra</button>
+ </div>
+ <div id="regras_lista"></div>
+ <div style="margin-top:18px"><button class="sec" onclick="voltarApp()">Voltar</button></div>
+</div>
+<div id="conta" class="hide" style="max-width:520px;margin:30px auto;padding:0 16px">
+ <div class="card">
+  <h2>Minha conta</h2>
+  <p id="c_dados" style="color:var(--mut);font-size:13px"></p>
+  <h2 style="margin-top:20px">Trocar senha</h2>
+  <label>Senha atual</label><div class="senha"><input id="s_atual" type="password" autocomplete="current-password"><button class="olho" type="button" onclick="olho('s_atual',this)">👁</button></div>
+  <label>Nova senha</label><div class="senha"><input id="s_nova" type="password" autocomplete="new-password"><button class="olho" type="button" onclick="olho('s_nova',this)">👁</button></div>
+  <label>Confirme a nova senha</label><div class="senha"><input id="s_conf" type="password" autocomplete="new-password"><button class="olho" type="button" onclick="olho('s_conf',this)">👁</button></div>
+  <p></p><button onclick="trocarSenha()">Salvar nova senha</button>
+  <h2 style="margin-top:24px">Meus dados (LGPD)</h2>
+  <p style="color:var(--mut);font-size:13px">Baixe uma cópia de tudo que guardamos sobre você.</p>
+  <button class="sec" onclick="exportar()">Exportar meus dados</button>
+  <h2 style="margin-top:24px;color:#ef5350">Excluir conta</h2>
+  <p style="color:var(--mut);font-size:13px">Apaga sua conta, seu orçamento e todos os lançamentos. Não há como desfazer.</p>
+  <label>Confirme sua senha para excluir</label><div class="senha"><input id="x_senha" type="password" autocomplete="current-password"><button class="olho" type="button" onclick="olho('x_senha',this)">👁</button></div>
+  <p></p><button class="perigo" onclick="excluirConta()">Excluir minha conta</button>
+  <p></p><button class="link" onclick="voltarApp()">← Voltar ao orçamento</button>
+ </div>
+</div>
+
+<!-- ESCOLHA: pessoa física ou empresa, logo depois de entrar -->
+<div id="escolha" class="hide" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px">
+ <div class="caixa" style="max-width:560px">
+  <img src="/logo.png" alt="ARKUS">
+  <h1>Como você quer usar?</h1>
+  <p class="lema">Escolha o tipo de orçamento. Você pode trocar depois.</p>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px">
+   <button onclick="irPF()" style="padding:22px 12px;font-size:16px">Pessoa Física<br><small style="font-weight:400;opacity:.85">orçamento da família</small></button>
+   <button onclick="abrirPJ()" class="sec" style="padding:22px 12px;font-size:16px">Empresa (PJ)<br><small style="font-weight:400;opacity:.85">CNPJ, DRE e faturamento</small></button>
+  </div>
+  <button class="link" onclick="sair()">Sair</button>
+ </div>
+</div>
+
+<div id="toast"></div>
+<script>
+let E=null,USUARIO=null;
+let MES_PF=null; // mês escolhido no seletor (AAAA-MM); vazio = mês corrente
+function mesCorrente(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function mesAtualPF(){return MES_PF||mesCorrente();}
+function urlMes(base){return base+(base.includes('?')?'&':'?')+'mes='+encodeURIComponent(mesAtualPF());}
+const fmt=v=>Number(v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const v=id=>document.getElementById(id).value;
+const dec=n=>Number(n).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const $=id=>document.getElementById(id);
+function toast(m,err){const t=$('toast');t.textContent=m;t.style.borderColor=err?'#c62828':'#d4af37';
+ t.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>t.style.display='none',4500);}
+function olho(id,btn){const i=$(id);const mostra=i.type==='password';i.type=mostra?'text':'password';btn.textContent=mostra?'🙈':'👁';btn.title=mostra?'Ocultar senha':'Mostrar senha';}
+function mostrar(id){['entrada','escolha','app','appPJ','conta','banco','bancoPJ','fila'].forEach(x=>$(x).classList.toggle('hide',x!==id));}
+function irPF(){iniciarPF();}
+function modo(m){
+ $('msg_entrada').innerHTML='';
+ $('f_entrar').classList.toggle('hide',m!=='entrar');
+ $('f_criar').classList.toggle('hide',m!=='criar');
+ $('f_esqueci').classList.toggle('hide',m!=='esqueci');
+ $('ab_entrar').classList.toggle('on',m==='entrar');$('ab_criar').classList.toggle('on',m==='criar');
+}
+function msg(t,ok){$('msg_entrada').innerHTML=`<div class="msg ${ok?'ok':'erro'}">${esc(t)}</div>`;}
+function forca(){
+ const s=v('c_senha');let p=0;
+ if(s.length>=8)p++;if(/[^\W\d_]/.test(s))p++;if(/\d/.test(s))p++;if(/[^\w\s]|_/.test(s))p++;
+ const t=['Muito fraca','Fraca','Boa','Forte','Muito forte'][p];const cor=['#c62828','#c62828','#f57f17','#2e7d32','#2e7d32'][p];
+ $('forca').innerHTML=`Força: <b style="color:${cor}">${t}</b>. Precisa de letra, número e símbolo.`;}
+async function api(metodo,url,corpo){
+ const r=await fetch(url,{method:metodo,headers:{'Content-Type':'application/json'},body:corpo?JSON.stringify(corpo):undefined,credentials:'same-origin'});
+ const j=await r.json().catch(()=>({erro:'resposta inválida do servidor'}));
+ if(r.status===401&&url!=='/api/login'){ if(!USUARIO){return {erro:j.erro||'não autorizado',__401:true};} mostrar('entrada');modo('entrar');USUARIO=null;toast('Sessão expirada. Entre novamente.',true);return null;}
+ if(!r.ok){return {erro:j.erro||'não foi possível concluir',__status:r.status};}
+ return j;}
+function erroDe(j){ if(!j)return true; if(j.erro){toast(j.erro,true);return true;} return false; }
+
+// ---- entrada ----
+async function entrar(){
+ const j=await api('POST','/api/login',{email:v('l_email'),senha:v('l_senha')});
+ if(!j)return; if(j.erro){msg(j.erro,false);return;}
+ $('l_senha').value='';
+ iniciarApp(j.nome);}
+function mascaraCpf(el){
+ const d=el.value.replace(/\D/g,'').slice(0,11);
+ let s=d;
+ if(d.length>9) s=d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6,9)+'-'+d.slice(9);
+ else if(d.length>6) s=d.slice(0,3)+'.'+d.slice(3,6)+'.'+d.slice(6);
+ else if(d.length>3) s=d.slice(0,3)+'.'+d.slice(3);
+ el.value=s;}
+async function criarConta(){
+ if(!$('c_aceite').checked){msg('Para criar a conta, marque que leu e aceita os termos.',false);return;}
+ const j=await api('POST','/api/cadastro',{nome:v('c_nome'),email:v('c_email'),cpf:v('c_cpf'),senha:v('c_senha'),confirma:v('c_confirma'),aceite:true});
+ if(!j)return; if(j.erro){msg(j.erro,false);return;}
+ msg('Conta criada com sucesso. Agora é só entrar.',true);
+ $('l_email').value=v('c_email');
+ ['c_nome','c_email','c_cpf','c_senha','c_confirma'].forEach(i=>$(i).value='');$('c_aceite').checked=false;$('forca').innerHTML='';
+ setTimeout(()=>modo('entrar'),900);}
+async function esqueci(){
+ const j=await api('POST','/api/esqueci',{email:v('e_email')});
+ if(!j)return; if(j.erro){msg(j.erro,false);return;}
+ msg(j.mensagem,true);}
+async function redefinir(){
+ const tok=new URLSearchParams(location.search).get('redefinir')||'';
+ const j=await api('POST','/api/redefinir',{token:tok,senha:v('r_senha'),confirma:v('r_confirma')});
+ if(!j)return; if(j.erro){msg(j.erro,false);return;}
+ history.replaceState(null,'','/');
+ msg('Senha redefinida. Entre com a nova senha.',true);modo('entrar');$('f_redefinir').classList.add('hide');$('f_entrar').classList.remove('hide');}
+
+async function iniciarApp(nome){
+ USUARIO=nome;
+ mostrar('escolha');}
+async function trocarMes(m){
+ if(!m){toast('Escolha um mês.',true);return;}
+ MES_PF=m;
+ const j=await api('GET',urlMes('/api/estado'));
+ if(j&&j.categorias)render(j); else if(j&&j.erro)toast(j.erro,true);}
+function proximoMes(m){const [a,b]=m.split('-').map(Number);const d=new Date(a,b,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+async function duplicarMesAtual(){
+ const origem=mesAtualPF(), destino=proximoMes(origem);
+ if(!confirm('Copiar as categorias e a receita de '+origem+' para '+destino+'?\n\nOs lançamentos não são copiados. Se '+destino+' já tiver orçamento, nada muda.'))return;
+ const j=await api('POST','/api/duplicar-mes',{origem:origem,destino:destino});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ MES_PF=destino; $('seletor_mes').value=destino;
+ if(j.estado)render(j.estado);
+ toast('Duplicado: '+j.copiadas+' categorias para '+destino+'.');}
+async function iniciarPF(){
+ $('ola').textContent='Olá, '+USUARIO+' · seu orçamento do mês';
+ $('seletor_mes').value=mesAtualPF();
+ mostrar('app');
+ const j=await api('GET',urlMes('/api/estado'));
+ if(j&&j.categorias)render(j);}
+async function sair(){
+ await api('POST','/api/sair',{});
+ limparTela();
+ mostrar('entrada');modo('entrar');msg('Você saiu da sua conta.',true);}
+function limparTela(){
+ USUARIO=null;E=null;
+ $('catlist').innerHTML='';$('catpanel').innerHTML='';$('kpis').innerHTML='';$('alertas').innerHTML='';$('pizza').innerHTML='';
+ ['salario','outras','investimentos','cat_nome','cat_pct'].forEach(i=>{$(i).value='';});
+ $('ola').textContent='';}
+async function abrirBanco(){
+ mostrar('banco');
+ $('banco_aceite').checked=false;
+ $('banco_conectar').disabled=true;
+ const j=await api('GET','/api/of/consentimento');
+ if(!j){$('banco_status').textContent='Não foi possível carregar.';return;}
+ if(j.ativo){
+  $('banco_status').innerHTML='<b>Autorização ativa</b> desde '+(j.aceito_em||'').replace('T',' ').slice(0,16)+'. Você pode conectar o banco ou revogar a autorização.';
+  $('banco_consent').classList.add('hide');
+  $('banco_revogar').classList.remove('hide');
+  $('banco_conectar').disabled=false;
+ } else {
+  $('banco_status').textContent='Nenhuma conta conectada. Para conectar, marque a autorização abaixo.';
+  $('banco_consent').classList.remove('hide');
+  $('banco_revogar').classList.add('hide');
+ }
+ $('banco_cpf_bloco').classList.add('hide');}
+async function marcaAceite(){
+ if(!$('banco_aceite').checked){$('banco_conectar').disabled=true;return;}
+ const j=await api('POST','/api/of/consentimento',{aceito:true});
+ if(!j){$('banco_aceite').checked=false;return;}
+ if(j.erro){toast(j.erro,true);$('banco_aceite').checked=false;return;}
+ $('banco_status').textContent='Autorização registrada. Agora você pode conectar o banco.';
+ $('banco_consent').classList.add('hide');
+ $('banco_revogar').classList.remove('hide');
+ $('banco_conectar').disabled=false;}
+async function conectarBanco(){
+ const body={};
+ if(!$('banco_cpf_bloco').classList.contains('hide')) body.cpf=$('banco_cpf').value;
+ const j=await api('POST','/api/of/conectar',body);
+ if(!j)return;
+ if(j.erro){
+  // conta antiga sem CPF guardado: pede o CPF uma vez e tenta de novo
+  if(/CPF/i.test(j.erro)){$('banco_cpf_bloco').classList.remove('hide');toast(j.erro,true);return;}
+  toast(j.erro,true);return;}
+ if(j.url){window.location.href=j.url;}}
+async function revogarBanco(){
+ if(!confirm('Revogar a autorização? Você deixa de ter as contas conectadas atualizadas. O registro da autorização fica guardado por 2 anos como prova.'))return;
+ const j=await api('POST','/api/of/revogar',{});
+ if(!j)return;
+ toast('Autorização revogada.');
+ abrirBanco();}
+function voltarPJ(){mostrar('appPJ');}
+// ---- lançamentos do banco: fila e regras ----
+let FILA_CATS=[];
+async function abrirFila(){
+ mostrar('fila'); $('fila_msg').textContent='';
+ await carregarFila();
+}
+async function carregarFila(){
+ const f=await api('GET',urlMes('/api/of/fila'));
+ if(erroDe(f)) return;
+ FILA_CATS=f.categorias||[];
+ const linhas=(f.fila||[]);
+ if(!linhas.length){
+  $('fila_lista').innerHTML='<p style="color:var(--mut);font-size:14px">Nenhum lançamento pendente.</p>';
+ } else {
+  $('fila_lista').innerHTML=linhas.map(l=>{
+   const cats=FILA_CATS.filter(c=>c.mes===l.mes);
+   const opts=cats.length?cats.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join(''):'';
+   const corpo=cats.length
+     ? `<select id="sel_${l.id}"><option value="">Escolha a categoria</option>${opts}</select>
+        <button onclick="classificar(${l.id})">Classificar</button>`
+     : `<span style="color:var(--mut);font-size:13px">Não há categoria em ${esc(l.mes)}. Crie a categoria desse mês para classificar.</span>`;
+   return `<div class="card" style="margin:8px 0;padding:12px">
+     <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+       <div><b>${esc(l.descricao)}</b><div style="color:var(--mut);font-size:13px">${esc(l.data)} · mês ${esc(l.mes)}</div></div>
+       <div><b>R$ ${Number(l.valor).toFixed(2).replace('.',',')}</b></div>
+     </div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${corpo}</div>
+   </div>`;}).join('');
+ }
+ const r=await api('GET','/api/of/regras');
+ if(erroDe(r)) return;
+ const regras=r.regras||[];
+ $('regras_lista').innerHTML=regras.length?regras.map(x=>
+   `<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee;font-size:14px">
+     <span><b>${esc(x.palavra)}</b> → ${esc(x.categoria_nome)}</span>
+     <button class="sec" onclick="apagarRegra(${x.id})">Apagar</button>
+   </div>`).join(''):'<p style="color:var(--mut);font-size:13px">Nenhuma regra cadastrada.</p>';
+}
+async function classificar(lid){
+ const sel=$('sel_'+lid); const cid=sel?sel.value:'';
+ if(!cid){ $('fila_msg').innerHTML='<span style="color:#c62828">Escolha uma categoria antes de classificar.</span>'; return; }
+ const j=await api('POST',`/api/of/fila/${lid}/classificar`,{categoria_id:Number(cid)});
+ if(erroDe(j)) return;
+ $('fila_msg').innerHTML='<span style="color:#2e7d32">Lançamento classificado.</span>';
+ await carregarFila();
+}
+async function criarRegra(){
+ const palavra=v('regra_palavra').trim(), cat=v('regra_cat').trim();
+ if(!palavra||!cat){ $('fila_msg').innerHTML='<span style="color:#c62828">Informe a palavra-chave e o nome da categoria.</span>'; return; }
+ const j=await api('POST','/api/of/regras',{palavra,categoria_nome:cat});
+ if(erroDe(j)) return;
+ $('regra_palavra').value=''; $('regra_cat').value='';
+ $('fila_msg').innerHTML='<span style="color:#2e7d32">Regra cadastrada.</span>';
+ await carregarFila();
+}
+async function apagarRegra(rid){
+ const j=await api('DELETE','/api/of/regras/'+rid);
+ if(erroDe(j)) return;
+ await carregarFila();
+}
+
+async function abrirBancoPJ(){
+ if(!PJ||!PJ.empresa){toast('Cadastre a empresa antes de conectar o banco.',true);return;}
+ mostrar('bancoPJ');
+ $('bancoPJ_aceite').checked=false;
+ $('bancoPJ_conectar').disabled=true;
+ $('bancoPJ_status').textContent='Empresa: '+(PJ.empresa.razao_social||'')+' · CNPJ '+(PJ.empresa.cnpj||'');
+ const j=await api('GET','/api/of/consentimento');
+ if(!j){$('bancoPJ_status').textContent='Não foi possível carregar.';return;}
+ if(j.ativo){
+  $('bancoPJ_status').innerHTML+='<br><b>Autorização ativa</b> desde '+(j.aceito_em||'').replace('T',' ').slice(0,16)+'. Você pode conectar o banco da empresa ou revogar a autorização.';
+  $('bancoPJ_consent').classList.add('hide');
+  $('bancoPJ_revogar').classList.remove('hide');
+  $('bancoPJ_conectar').disabled=false;
+ } else {
+  $('bancoPJ_status').innerHTML+='<br>Para conectar, marque a autorização abaixo.';
+  $('bancoPJ_consent').classList.remove('hide');
+  $('bancoPJ_revogar').classList.add('hide');
+ }
+ $('bancoPJ_cpf_bloco').classList.add('hide');}
+async function marcaAceitePJ(){
+ if(!$('bancoPJ_aceite').checked){$('bancoPJ_conectar').disabled=true;return;}
+ const j=await api('POST','/api/of/consentimento',{aceito:true});
+ if(!j){$('bancoPJ_aceite').checked=false;return;}
+ if(j.erro){toast(j.erro,true);$('bancoPJ_aceite').checked=false;return;}
+ $('bancoPJ_status').textContent='Autorização registrada. Agora você pode conectar o banco da empresa.';
+ $('bancoPJ_consent').classList.add('hide');
+ $('bancoPJ_revogar').classList.remove('hide');
+ $('bancoPJ_conectar').disabled=false;}
+async function conectarBancoPJ(){
+ if(!PJ||!PJ.empresa){toast('Cadastre a empresa antes de conectar o banco.',true);return;}
+ const body={empresa_id:PJ.empresa.id};
+ if(!$('bancoPJ_cpf_bloco').classList.contains('hide')) body.cpf=$('bancoPJ_cpf').value;
+ const j=await api('POST','/api/of/conectar',body);
+ if(!j)return;
+ if(j.erro){
+  if(/CPF/i.test(j.erro)){$('bancoPJ_cpf_bloco').classList.remove('hide');toast(j.erro,true);return;}
+  toast(j.erro,true);return;}
+ if(j.url){window.location.href=j.url;}}
+async function revogarBancoPJ(){
+ if(!confirm('Revogar a autorização? Você deixa de ter a conta da empresa atualizada. O registro da autorização fica guardado por 2 anos como prova.'))return;
+ const j=await api('POST','/api/of/revogar',{});
+ if(!j)return;
+ toast('Autorização revogada.');
+ abrirBancoPJ();}
+function abrirConta(){
+ mostrar('conta');
+ api('GET','/api/eu').then(j=>{if(j&&j.email)$('c_dados').textContent='Conta: '+j.nome+' · '+j.email;});}
+function voltarApp(){mostrar('app');}
+async function trocarSenha(){
+ const j=await api('POST','/api/senha',{atual:v('s_atual'),nova:v('s_nova'),confirma:v('s_conf')});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ ['s_atual','s_nova','s_conf'].forEach(i=>$(i).value='');toast('Senha alterada com sucesso.');}
+async function exportar(){
+ const r=await fetch('/api/exportar',{credentials:'same-origin'});
+ if(!r.ok){toast('Não foi possível exportar.',true);return;}
+ const blob=new Blob([await r.blob()],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='arkus-meus-dados.json';a.click();}
+async function excluirConta(){
+ if(!confirm('Excluir sua conta e todos os seus dados? Esta ação não tem volta.'))return;
+ const j=await api('POST','/api/conta/excluir',{senha:v('x_senha')});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ limparTela();mostrar('entrada');modo('entrar');msg('Sua conta foi excluída.',true);}
+
+// ---- orçamento ----
+function renderReserva(s,res){
+ const el=$('reserva_bloco'); if(!el)return;
+ if(!res){el.innerHTML='<p style="color:var(--mut);font-size:13px">Sem categoria de reserva. Crie uma categoria chamada "Reserva de Emergência" para acompanhar a meta.</p>';return;}
+ const meta=s.resumo.receita*res.pct/100; const feito=res.real; const pct=meta>0?Math.min(100,feito/meta*100):0;
+ const falta=Math.max(0,meta-feito);
+ el.innerHTML=`<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px"><span>Reserva de Emergência</span><span>${fmt(feito)} de ${fmt(meta)}</span></div>`+
+  `<div style="height:10px;background:#0c1017;border:1px solid var(--line);border-radius:6px;overflow:hidden"><div style="height:100%;width:${pct.toFixed(1)}%;background:var(--verde)"></div></div>`+
+  `<p style="font-size:12px;color:var(--mut);margin:8px 0 0">${falta>0?'Faltam '+fmt(falta)+' para a meta do mês.':'Meta do mês atingida.'}</p>`;}
+function render(s){
+ E=s;
+ for(const id of ['salario','outras','investimentos']){
+  if(document.activeElement.id!==id)$(id).value=dec(s.receitas[id]);}
+ const r=s.resumo;
+ $('kpis').innerHTML=`
+  <div class="kpi"><small>Receita distribuída</small><b>${fmt(r.receita)}</b></div>
+  <div class="kpi"><small>Despesas realizadas</small><b>${fmt(r.real_total)}</b></div>
+  <div class="kpi"><small>${r.saldo>=0?'Sobra':'Déficit'}</small><b class="${r.saldo>=0?'pos':'neg'}">${fmt(r.saldo)}</b></div>`;
+ let h='';
+ if(r.status==='deficit'){
+  h+=`<div class="alerta ruim"><b>Atenção: suas despesas superam a receita em ${fmt(-r.saldo)}.</b><br>Reduza as categorias acima da meta. Também pode buscar um empréstimo, resgatar investimentos ou usar uma entrada extra. O orçamento precisa fechar em zero.</div>`;
+ }else if(r.status==='sobra'){
+  h+=`<div class="alerta ok"><b>Parabéns: você teve sobra de ${fmt(r.saldo)} no mês.</b>`;
+  if(r.aplicar_reserva>0)h+=`<br>${fmt(r.aplicar_reserva)} podem completar a Reserva de Emergência.<div style="margin-top:8px"><button onclick="pedirConfirmacaoReserva(${r.aplicar_reserva})">Levar para a Reserva de Emergência</button></div>`;
+  if(r.sobra_investir>0)h+=`<br>${fmt(r.sobra_investir)} podem ir para investimentos de curto ou longo prazo.`;
+  h+='</div>';
+ }else{
+  if(r.pct_total===100) h+=`<div class="alerta ok"><b>Orçamento zerado: receitas e despesas batem.</b></div>`;
+  else h+=`<div class="alerta aviso"><b>Sobra zero, mas o planejamento não fecha.</b><br>Os percentuais somam ${dec(r.pct_total)}%, então ${fmt(r.nao_distribuido)} da receita não foi distribuído a nenhuma categoria. Ajuste as metas para somar 100%.</div>`;
+ }
+ if(r.pct_total!==100&&r.status!=='zerado')h+=`<div class="alerta aviso">A soma dos percentuais é ${dec(r.pct_total)}%. Ajuste para 100% para o planejamento fechar.</div>`;
+ $('alertas').innerHTML=h;
+ const reservaCat=s.categorias.find(c=>c.id===r.reserva_id);
+ renderReserva(s,reservaCat);
+ renderCategorias(s);
+ $('pizza').innerHTML=pizza(s.categorias);
+ carregarIndicador();}
+
+let SEL=null;
+function mascaraValor(el){
+ const d=String(el.value||'').replace(/[^0-9]/g,'').replace(/^0+(?=[0-9])/,'').slice(0,12);
+ el.value=d?dec(Number(d)/100):'';}
+function selCat(id){
+ SEL=id; if(!E)return;
+ renderCategorias(E);
+ if(window.innerWidth<900)$('catpanel').scrollIntoView({behavior:'smooth',block:'start'});}
+function renderCategorias(s){
+ const r=s.resumo;
+ const cats=s.categorias.filter(c=>c.id!==r.reserva_id);
+ if(!cats.some(c=>c.id===SEL))SEL=cats.length?cats[0].id:null;
+ let lista='';
+ if(!r.receita)lista+='<p class="vazio">Informe a receita do mês (Salário ou Outras Rendas) para ver os valores sugeridos.</p>';
+ if(!cats.length)lista+='<p class="vazio">Nenhuma categoria ainda. Use "Nova categoria" ao lado para começar.</p>';
+ for(const c of cats){
+  const barra=c.sugerido>0?Math.min(100,c.real/c.sugerido*100):(c.real>0?100:0);
+  const estourou=c.diferenca<0;
+  const nl=c.despesas.length;
+  lista+=`<div class="catrow${c.id===SEL?' sel':''}">`+
+   `<div class="cabeca"><button class="linkcat" onclick="selCat(${c.id})">${esc(c.nome)}<small>${nl} lançamento${nl===1?'':'s'}</small></button>`+
+   `<span class="${estourou?'neg':'pos'}">${estourou?'Estourou em ':'Ainda cabem '}${fmt(Math.abs(c.diferenca))}</span></div>`+
+   `<div class="barra"><div style="width:${barra.toFixed(1)}%;background:${estourou?'var(--verm)':'var(--verde)'}"></div></div>`+
+   `<div class="nums">`+
+   `<label>Meta %<input value="${dec(c.pct)}" inputmode="decimal" onchange="editCat(${c.id},'pct',this.value)"></label>`+
+   `<label>Sugerido R$<input value="${dec(c.sugerido)}" inputmode="decimal" oninput="mascaraValor(this)" onchange="editCat(${c.id},'sugerido',this.value)"></label>`+
+   `<label>Realizado R$<input value="${dec(c.real)}" inputmode="decimal" oninput="mascaraValor(this)" onchange="editRealCat(${c.id},this.value)"></label>`+
+   `</div></div>`;
+ }
+ if(cats.length){
+  const tot={sug:0,real:0,dif:0};
+  for(const c of cats){tot.sug+=c.sugerido;tot.real+=c.real;tot.dif+=c.diferenca;}
+  lista+=`<div class="totcat"><span>Total: sugerido ${fmt(tot.sug)} · realizado ${fmt(tot.real)}</span><b class="${tot.dif>=0?'pos':'neg'}">${tot.dif>=0?'Ainda cabem ':'Estourou em '}${fmt(Math.abs(tot.dif))}</b></div>`;
+ }
+ lista+='<p class="legenda">Diferença = quanto ainda cabe no planejado. <span class="pos">Verde</span>: dentro do previsto. <span class="neg">Vermelho</span>: acima do previsto.</p>';
+ $('catlist').innerHTML=lista;
+ const c=cats.find(x=>x.id===SEL);
+ $('catpanel').innerHTML=c?painelCategoria(c):(cats.length?'<p class="vazio">Escolha uma categoria na lista para ver e lançar as despesas dela.</p>':'<p class="vazio">Crie uma categoria para lançar despesas.</p>');
+}
+function painelCategoria(c){
+ let p=`<div class="ph"><input class="nomecat" value="${esc(c.nome)}" maxlength="60" onchange="editCat(${c.id},'nome',this.value)" title="Renomear categoria"><button class="perigo" onclick="delCat(${c.id})">Excluir</button></div>`;
+ p+=`<div class="mini"><div><small>Sugerido</small><b>${fmt(c.sugerido)}</b></div><div><small>Realizado</small><b>${fmt(c.real)}</b></div><div><small>${c.diferenca>=0?'Ainda cabe':'Estourou'}</small><b class="${c.diferenca>=0?'pos':'neg'}">${fmt(Math.abs(c.diferenca))}</b></div></div>`;
+ p+='<h3>Lançamentos</h3>';
+ if(!c.despesas.length)p+='<p class="vazio">Nenhum lançamento nesta categoria ainda. Digite a descrição e o valor abaixo para começar.</p>';
+ else{
+  p+='<div>';
+  for(const d of c.despesas){
+   p+=`<div class="lrow"><input value="${esc(d.descricao)}" maxlength="80" onchange="editDesp(${d.id},'descricao',this.value)" title="Descrição"><input class="val" value="${dec(d.valor)}" inputmode="decimal" oninput="mascaraValor(this)" onchange="editDesp(${d.id},'valor',this.value)" title="Valor"><button class="sec" title="Excluir lançamento" onclick="delDesp(${d.id})">✕</button></div>`;}
+  p+='</div>';
+ }
+ p+=`<h3>Novo lançamento</h3><div class="novo"><input id="pn_d" placeholder="Descrição (ex.: Mercado)" maxlength="80"><input id="pn_v" class="val" placeholder="0,00" inputmode="decimal" oninput="mascaraValor(this)" onkeydown="if(event.key==='Enter')addDesp(${c.id})"><button onclick="addDesp(${c.id})">Adicionar</button></div>`;
+ return p;
+}
+function renderIndicador(ind){
+ const el=$('indicador'); if(!el)return;
+ const txt={folga:'Folga no mês.',apertado:'Folga pequena: vale segurar os próximos gastos.',negativo:'Despesas maiores que a receita neste mês.',sem_receita:'Lance a receita do mês para ver quanto sobra.'}[ind.status]||'';
+ el.className='indicador '+(ind.status==='sem_receita'?'':ind.status);
+ el.innerHTML=`<small>Dinheiro livre no mês</small><b class="${ind.livre>=0?'pos':'neg'}">${fmt(ind.livre)}</b><p>${txt} Conta: receita menos despesas realizadas e reserva.</p>`;}
+function renderRegras(alertas){
+ const el=$('regras'); if(!el)return;
+ el.innerHTML=(alertas||[]).map(a=>`<div class="regra ${a.nivel==='ruim'?'ruim':'aviso'}"><b>${esc(a.titulo)}</b>${esc(a.texto)}</div>`).join('');}
+async function carregarIndicador(){
+ const j=await api('GET',urlMes('/api/indicador'));
+ if(!j||j.erro)return;
+ renderIndicador(j.indicador); renderRegras(j.alertas);}
+async function abrirCheckin(){
+ const j=await api('GET',urlMes('/api/checkin'));
+ if(!j||j.erro){toast((j&&j.erro)||'Não foi possível montar o check-in.',true);return;}
+ renderIndicador(j.indicador); renderRegras(j.alertas);
+ const passos=(j.passos||[]);
+ $('checkin_txt').innerHTML=passos.length?'Próximos passos: '+passos.map(p=>esc(p)).join(' · '):'Nada pendente nesta semana.';}
+function pizza(cats){
+ const itens=cats.filter(c=>c.real>0).map(c=>({n:c.nome,v:c.real}));
+ const total=itens.reduce((a,b)=>a+b.v,0);
+ if(!total)return '<p style="color:var(--mut)">Lance despesas para ver a distribuição do realizado.</p>';
+ const C=2*Math.PI*60,cores=['#d4af37','#1565c0','#2e7d32','#c62828','#8e44ad','#e67e22','#1abc9c','#7f8c8d','#f1c40f','#16a085','#d35400'];
+ let acc=0,circ='',leg='';
+ itens.forEach((it,i)=>{const f=it.v/total,len=f*C,cor=cores[i%cores.length];
+  circ+=`<circle r="60" cx="90" cy="90" fill="none" stroke="${cor}" stroke-width="28" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-acc}" transform="rotate(-90 90 90)"><title>${esc(it.n)}: ${fmt(it.v)} (${(f*100).toFixed(1)}%)</title></circle>`;
+  acc+=len;
+  leg+=`<div style="display:flex;gap:8px;align-items:center;font-size:13px;margin:5px 0"><span style="width:12px;height:12px;border-radius:3px;background:${cor}"></span>${esc(it.n)} · ${fmt(it.v)} · ${(f*100).toFixed(1)}%</div>`;});
+ return `<div style="display:flex;gap:24px;align-items:center;flex-wrap:wrap"><svg width="180" height="180" viewBox="0 0 180 180">${circ}<text x="90" y="86" text-anchor="middle" fill="#8a94a6" font-size="12">Total realizado</text><text x="90" y="106" text-anchor="middle" fill="#d4af37" font-size="13" font-weight="700">${fmt(total)}</text></svg><div>${leg}</div></div>`;}
+
+function salvarReceitas(){return aplicar(api('PUT',urlMes('/api/receitas'),{salario:v('salario'),outras:v('outras'),investimentos:v('investimentos')}));}
+async function aplicar(p){const j=await p; if(j&&j.erro){toast(j.erro,true);return j;} if(j&&j.categorias)render(j); return j;}
+function novaCategoria(){
+ aplicar(api('POST',urlMes('/api/categorias'),{nome:v('cat_nome'),pct:v('cat_pct')})).then(j=>{if(j&&j.categorias){$('cat_nome').value='';$('cat_pct').value='';}});}
+function editCat(id,campo,val){aplicar(api('PUT','/api/categorias/'+id,{[campo]:val}));}
+function editRealCat(id,val){aplicar(api('PUT','/api/categorias/'+id+'/realizado',{realizado:val}));}
+function delCat(id){if(confirm('Excluir esta categoria e todos os seus lançamentos?'))aplicar(api('DELETE','/api/categorias/'+id));}
+function addDesp(cid){aplicar(api('POST',urlMes('/api/despesas'),{categoria_id:cid,descricao:$('pn_d').value,valor:$('pn_v').value}));}
+function editDesp(id,campo,val){aplicar(api('PUT','/api/despesas/'+id,{[campo]:val}));}
+function delDesp(id){if(confirm('Excluir este lançamento?'))aplicar(api('DELETE','/api/despesas/'+id));}
+function pedirConfirmacaoReserva(valor){
+ if(!confirm('Levar '+fmt(valor)+' da sobra do mês para a Reserva de Emergência?\n\nEsse valor sai do dinheiro livre deste mês e vai para a reserva.'))return;
+ aplicarReserva();}
+async function aplicarReserva(){
+ const j=await api('POST',urlMes('/api/levar-reserva'),{});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ if(j.estado)render(j.estado);
+ toast(j.lancado?'Levado para a Reserva de Emergência: '+fmt(j.valor):(j.mensagem||'Nada a levar.'), !j.lancado);}
+async function desfazer(){
+ const j=await api('POST','/api/desfazer',{});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ if(j.estado)render(j.estado);
+ const quem={criar:'a criação do lançamento',editar:'a edição do lançamento',excluir:'a exclusão do lançamento'}[j.desfeito]||'a última ação';
+ toast('Desfeito: '+quem+'.');}
+async function fazerBackup(){const j=await api('POST','/api/backup');if(j&&j.arquivo)toast('Backup salvo: '+j.arquivo);else if(j&&j.erro)toast(j.erro,true);}
+
+// ---- pessoa jurídica (PJ) ----
+let PJ=null,MES=null;
+const fmtCNPJ=d=>String(d||'').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5');
+const somenteDig=s=>String(s||'').replace(/\D/g,'');
+function mesAtual(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+function abrirPJ(mes){
+ const m=mes||MES||mesAtual();
+ api('GET','/api/pj?mes='+encodeURIComponent(m)).then(j=>{
+  if(!j)return; if(j.erro){toast(j.erro,true);return;}
+  mostrar('appPJ'); renderPJ(j);});}
+function voltarPF(){mostrar('app');}
+function renderPJ(s){
+ PJ=s; MES=s.mes;
+ const e=s.empresa||{};
+ $('pj_nome_emp').textContent=e.razao_social?e.razao_social:'sem empresa cadastrada';
+ $('pj_sem_empresa').classList.toggle('hide',!!s.empresa);
+ $('pj_cnpj').value=e.cnpj?fmtCNPJ(e.cnpj):'';
+ $('pj_razao').value=e.razao_social||'';
+ $('pj_fantasia').value=e.nome_fantasia||'';
+ $('pj_uf').value=e.uf||'';
+ $('pj_mun').value=e.municipio||'';
+ $('pj_cnae').value=e.cnae||'';
+ $('pj_cnae_desc').value=e.cnae_descricao||'';
+ $('pj_porte').value=e.porte||'';
+ $('pj_situacao').value=e.situacao||'';
+ $('pj_seg').value=e.segmento||'Serviços';
+ $('pj_mes').value=s.mes;
+ $('pj_meta').value=dec(s.faturamento.meta);
+ $('pj_real').value=dec(s.faturamento.real);
+ $('pj_grupo').innerHTML='<option value="">Escolha o grupo</option>'+s.grupos.map(g=>`<option>${esc(g.nome)}</option>`).join('');
+ const f=s.faturamento,r=s.resumo,m=s.margem,iss=s.iss;
+ const varTxt=f.variacao_pct===null?'—':((f.variacao_pct>=0?'+':'')+dec(f.variacao_pct)+'%');
+ $('pj_kpis').innerHTML=`
+  <div class="kpi"><small>Faturamento real</small><b>${fmt(f.real)}</b><small>vs meta: <span class="${f.diferenca>=0?'pos':'neg'}">${varTxt}</span></small></div>
+  <div class="kpi"><small>Margem projetada</small><b class="${m.pct>=0?'pos':'neg'}">${dec(m.pct)}%</b><small>${fmt(m.valor)} no mês</small></div>
+  <div class="kpi"><small>${r.sobra_real>=0?'Sobra real':'Déficit real'}</small><b class="${r.sobra_real>=0?'pos':'neg'}">${fmt(r.sobra_real)}</b></div>`;
+ let h=`<div class="alerta ${iss.confirmado?'ok':'aviso'}">ISS de ${dec(iss.pct)}%${iss.confirmado?` (alíquota máxima de ${esc(iss.municipio)}, conferida na lei municipal)`:` (teto nacional: a tabela de ${esc(iss.municipio||'sua cidade')} não foi conferida. Confirme a alíquota).`}</div>`;
+ if(s.regime&&s.regime.codigo==='simples'){h+=`<div class="alerta aviso"><b>Simples Nacional: o DAS foi o único tributo considerado (${dec(s.regime.simples_efetiva||0)}% da receita, alíquota efetiva).</b><br>A margem não considera o fator R, a distribuição de lucros nem a retirada do sócio além do pró-labore lançado. Confira com o contador antes de decidir com este número.</div>`;}
+ if(s.regime&&s.regime.codigo==='presumido'&&s.regime.acima_limite){h+=`<div class="alerta aviso"><b>Receita anual acima de R$ 5 milhões: o acréscimo de 10% na presunção (${dec(s.regime.acrescimo_pct)}%) foi aplicado sobre a parte acima do limite.</b><br>O acréscimo depende da receita anual informada. Se a receita do ano fechar abaixo de R$ 5 milhões, o imposto dos trimestres que passaram do limite precisa ser recalculado. O app não faz esse recálculo; confira com o contador.</div>`;}
+ if(s.regime&&s.regime.codigo==='real'){h+=`<div class="alerta aviso"><b>Lucro real: IRPJ e CSLL sobre o lucro de ${fmt(s.lucro_real.base)} (origem: ${s.lucro_real.origem==='informado'?'informado pelo usuário':'planilha: meta menos custos'}).</b><br>PIS e COFINS aqui são os não cumulativos (1,65% e 7,6%). Os créditos sobre compras ainda não são descontados, então o resultado pode ficar abaixo do real.</div>`;}
+ if(r.sem_meta){h+=`<div class="alerta aviso">Informe a meta de faturamento do mês para ver a margem.</div>`;}
+ else if(m.situacao==='prejuizo'){h+=`<div class="alerta ruim"><b>Com estes percentuais, a empresa opera com prejuízo projetado de ${dec(-m.pct)}% da receita (${fmt(-m.valor)} por mês).</b><br>Os itens de maior peso estão na DRE abaixo. Revise o que for editável ou a meta de faturamento.</div>`;}
+ else if(m.pct<5){h+=`<div class="alerta aviso"><b>Margem espremida: ${dec(m.pct)}% da receita (${fmt(m.valor)} por mês).</b><br>Um aumento pequeno de custo pode levar a empresa ao prejuízo.</div>`;}
+ else{h+=`<div class="alerta ok"><b>Margem projetada de ${dec(m.pct)}% (${fmt(m.valor)} por mês).</b></div>`;}
+ if(!r.sem_meta&&f.real>0&&r.despesas_realizadas===0){h+=`<div class="alerta aviso">Lance os custos realizados do mês para ver o resultado real. Hoje nenhum custo foi lançado.</div>`;}
+ else if(!r.sem_meta&&r.sobra_real<0){h+=`<div class="alerta ruim"><b>Déficit real no mês: os custos lançados superam o faturamento real em ${fmt(-r.sobra_real)}.</b></div>`;}
+ $('pj_alertas').innerHTML=h;
+ let rows='';
+ for(const g of s.grupos){
+  rows+=`<tr class="cat"><td>${esc(g.nome)}</td><td class="n">${dec(g.pct)}%</td><td class="n">${fmt(g.sugerido)}</td><td class="n"><input style="width:120px;text-align:right" value="${dec(g.realizado)}" onchange="editRealGrupo('${esc(g.nome)}',this.value)" title="Digite o quanto gastou neste grupo"></td><td class="n ${g.diferenca>=0?'pos':'neg'}">${fmt(g.diferenca)}</td><td></td></tr>`;
+  for(const it of g.itens){
+   const enc=encodeURIComponent(it.chave);
+   rows+=`<tr class="sub"><td>${esc(it.nome)}${it.editado?' <small style="color:var(--ouro)">(editado)</small>':''}</td>`+
+    `<td class="n"><input style="width:80px;text-align:right" value="${dec(it.pct)}" onchange="editPct('${enc}',this.value)"></td>`+
+    `<td class="n">${fmt(it.sugerido)}</td><td></td><td></td>`+
+    `<td>${it.editado?`<button class="sec" title="Voltar ao padrão (${dec(it.padrao)}%)" onclick="resetPct('${enc}')">↺</button>`:''}</td></tr>`;
+  }
+  for(const l of g.lancamentos){rows+=`<tr class="sub"><td>↳ ${esc(l.item)}</td><td></td><td></td><td class="n">${fmt(l.valor)}</td><td></td><td><button class="sec" title="Excluir lançamento" onclick="apagarCusto(${l.id})">✕</button></td></tr>`;}
+ }
+ rows+=`<tr class="cat"><td>Margem operacional (ajuste para fechar 100%)</td><td class="n ${m.pct>=0?'pos':'neg'}">${dec(m.pct)}%</td><td class="n">${fmt(m.valor)}</td><td></td><td></td><td></td></tr>`;
+ $('pj_dre').innerHTML=rows;
+ $('pj_meses').innerHTML=s.meses.map(x=>{
+   const d=x.real-x.meta; const sel=x.mes===s.mes?' style="background:#1d2431;cursor:pointer"':' style="cursor:pointer"';
+   return `<tr${sel}><td><a href="#" onclick="abrirPJ('${x.mes}');return false;" style="color:var(--ouro)">${x.mes}</a></td>`+
+    `<td class="n"><input style="width:120px;text-align:right" value="${dec(x.meta)}" onchange="editMesHist('${x.mes}','meta',this.value)"></td>`+
+    `<td class="n"><input style="width:120px;text-align:right" value="${dec(x.real)}" onchange="editMesHist('${x.mes}','real',this.value)"></td>`+
+    `<td class="n ${d>=0?'pos':'neg'}">${(x.meta||x.real)?fmt(d):'—'}</td></tr>`;}).join('');
+}
+async function editPct(enc,val){
+ const j=await api('PUT','/api/pj/percentuais',{chave:decodeURIComponent(enc),pct:val});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;} abrirPJ(MES);}
+async function resetPct(enc){
+ const j=await api('DELETE','/api/pj/percentuais/'+enc);
+ if(!j)return; if(j.erro){toast(j.erro,true);return;} abrirPJ(MES);}
+async function editMesHist(mes,campo,val){
+ const atual=(PJ.meses||[]).find(x=>x.mes===mes)||{meta:0,real:0};
+ const corpo={mes:mes,meta_faturamento:campo==='meta'?val:atual.meta,faturamento_real:campo==='real'?val:atual.real,
+  empresa_id:PJ&&PJ.empresa?PJ.empresa.id:null};
+ const j=await api('PUT','/api/pj/mes',corpo);
+ if(!j)return; if(j.erro){toast(j.erro,true);return;} abrirPJ(MES);}
+async function editRealGrupo(grupo,val){
+ const j=await api('PUT','/api/pj/grupo-realizado',{mes:MES,grupo:grupo,realizado:val,empresa_id:PJ&&PJ.empresa?PJ.empresa.id:null});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;} abrirPJ(MES);}
+async function salvarEmpresa(){
+ const corpo={cnpj:somenteDig(v('pj_cnpj')),razao_social:v('pj_razao'),nome_fantasia:v('pj_fantasia'),uf:v('pj_uf'),
+  municipio:v('pj_mun'),cnae:somenteDig(v('pj_cnae')),cnae_descricao:v('pj_cnae_desc'),porte:v('pj_porte'),
+  situacao:v('pj_situacao'),segmento:v('pj_seg')};
+ const j=await api('PUT','/api/pj/empresa',corpo);
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ toast('Empresa salva.'); abrirPJ(MES);}
+async function consultarCNPJ(){
+ const c=somenteDig(v('pj_cnpj'));
+ if(c.length!==14){toast('Digite os 14 números do CNPJ.',true);return;}
+ const j=await api('GET','/api/pj/cnpj/'+c);
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ $('pj_cnpj').value=fmtCNPJ(j.cnpj); $('pj_razao').value=j.razao_social; $('pj_fantasia').value=j.nome_fantasia;
+ $('pj_uf').value=j.uf; $('pj_mun').value=j.municipio; $('pj_cnae').value=j.cnae; $('pj_cnae_desc').value=j.cnae_descricao;
+ $('pj_porte').value=j.porte; $('pj_situacao').value=j.situacao;
+ toast('Dados da Receita carregados. Confira e clique em Salvar empresa.');}
+async function salvarMes(){
+ if(!PJ||!PJ.empresa){toast('Cadastre a empresa antes de lançar faturamento (use o formulário ao lado).',true);return;}
+ const j=await api('PUT','/api/pj/mes',{mes:MES,meta_faturamento:v('pj_meta'),faturamento_real:v('pj_real'),empresa_id:PJ.empresa.id});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ toast('Faturamento salvo.'); abrirPJ(MES);}
+async function lancarCusto(){
+ if(!PJ||!PJ.empresa){toast('Cadastre a empresa antes de lançar custos (use o formulário ao lado).',true);return;}
+ if(!v('pj_grupo')){toast('Escolha o grupo do custo antes de lançar.',true);return;}
+ const j=await api('POST','/api/pj/custos',{mes:MES,grupo:v('pj_grupo'),item:v('pj_item'),valor:v('pj_valor')});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ $('pj_item').value='';$('pj_valor').value=''; toast('Custo lançado.'); abrirPJ(MES);}
+function apagarCusto(id){
+ if(!confirm('Excluir este lançamento?'))return;
+ api('DELETE','/api/pj/custos/'+id).then(j=>{if(!j)return;if(j.erro){toast(j.erro,true);return;}abrirPJ(MES);});}
+async function simular(){
+ const j=await api('POST','/api/financiamento/simular',{tipo:v('fin_tipo'),valor:v('fin_valor'),prazo_meses:v('fin_prazo'),taxa:v('fin_taxa'),unidade:v('fin_unid')});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;}
+ window._parcela=j.parcela; window._tipoFin=j.tipo;
+ $('fin_res').innerHTML=`<div class="kpis" style="margin-top:12px;grid-template-columns:1fr 1fr"><div class="kpi"><small>Parcela</small><b>${fmt(j.parcela)}</b></div><div class="kpi"><small>Total pago</small><b>${fmt(j.total)}</b></div><div class="kpi"><small>Juros</small><b>${fmt(j.juros)}</b></div><div class="kpi"><small>Taxa</small><b>${dec(j.taxa_am)}% a.m. · ${dec(j.taxa_aa)}% a.a.</b></div></div>
+ <button class="sec" onclick="levarParcela()">Levar a parcela para o mês (no grupo escolhido em Lançar custo)</button>`;}
+async function levarParcela(){
+ if(!v('pj_grupo')){toast('Escolha o grupo do custo acima, depois clique em levar a parcela.',true);return;}
+ const j=await api('POST','/api/pj/custos',{mes:MES,grupo:v('pj_grupo'),item:'Parcela: '+window._tipoFin,valor:window._parcela});
+ if(!j)return; if(j.erro){toast(j.erro,true);return;} toast('Parcela lançada no mês.'); abrirPJ(MES);}
+
+// ---- inicialização: link de redefinição ou sessão existente ----
+(async function init(){
+ const tok=new URLSearchParams(location.search).get('redefinir');
+ if(tok){mostrar('entrada');modo('esqueci');$('f_esqueci').classList.add('hide');$('f_redefinir').classList.remove('hide');$('f_entrar').classList.add('hide');$('f_criar').classList.add('hide');return;}
+ const j=await fetch('/api/eu',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).catch(()=>null);
+ const retorno=new URLSearchParams(location.search).get('of');
+ if(j&&j.nome){iniciarApp(j.nome);}else{mostrar('entrada');modo('entrar');}
+ if(retorno){
+  // volta do widget da Belvo: avisa o resultado e limpa a URL
+  const avisos={conectado:['Banco conectado. Os dados chegam em alguns minutos e aparecem no seu orçamento.',false],
+   saida:['Você saiu antes de concluir a conexão. Nada foi conectado.',false],
+   erro:['Não foi possível conectar o banco agora. Tente de novo em instantes.',true],
+   entrar:['Entre na sua conta para concluir a conexão do banco.',true]}[retorno];
+  if(avisos) setTimeout(()=>toast(avisos[0],avisos[1]),300);
+  history.replaceState(null,'',location.pathname);
+ }
+})();
+</script></body></html>
